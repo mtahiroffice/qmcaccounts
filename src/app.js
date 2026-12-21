@@ -161,8 +161,8 @@ function txns(){
   if(memo.T)return memo.T;
   const T=[];
   for(const[d,en]of Object.entries(E))for(const k of['i','e'])for(const[id,v]of Object.entries(en[k]||{})){
-    const h=headById(k,id);if(!h||!+v)continue;const a=headAcc(h),m=headMoney(h);
-    T.push({d,type:k,ref:k+':'+id,desc:h.name,amt:+v,lines:k==='i'?[{a:m,dr:+v,cr:0},{a,dr:0,cr:+v}]:[{a,dr:+v,cr:0},{a:m,dr:0,cr:+v}]});
+    const h=headById(k,id);if(!h||!+v)continue;const a=headAcc(h),m=headMoney(h),nt=en.nt?.[k+':'+id];
+    T.push({d,type:k,ref:k+':'+id,desc:h.name+(nt?' · '+nt:''),amt:+v,lines:k==='i'?[{a:m,dr:+v,cr:0},{a,dr:0,cr:+v}]:[{a,dr:+v,cr:0},{a:m,dr:0,cr:+v}]});
   }
   for(const j of Object.values(J)){const ls=(j.lines||[]).filter(l=>l.a&&(+l.dr||+l.cr)).map(l=>({a:l.a,dr:+l.dr||0,cr:+l.cr||0}));if(ls.length)T.push({d:j.date,type:'jv',ref:j.id,no:j.no,desc:j.narr||'',amt:r2(ls.reduce((t,l)=>t+l.dr,0)),lines:ls})}
   for(const v of Object.values(AV)){const a=+v.amount;if(!a)continue;const k=v.kind||'adv',via=v.via||'cash';const L={adv:[{a:'adv_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],loan:[{a:'loan_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],secin:[{a:via,dr:a,cr:0},{a:'sec_dep',dr:0,cr:a}],secref:[{a:'sec_dep',dr:a,cr:0},{a:via,dr:0,cr:a}]}[k];if(L)T.push({d:v.date,type:'adv',ref:v.id,desc:`${SK_L[k]} – ${staffName(v.staff)}${v.note?' · '+v.note:''}`,amt:a,lines:L})}
@@ -227,7 +227,7 @@ function lbMark(){$('headLb').querySelectorAll('[role=option]').forEach(li=>li.s
 function closeLb(){$('headLb').hidden=true;$('headQ').setAttribute('aria-expanded','false')}
 function pickHead(x,focusAmt=true){
   sel=x.k+':'+x.h.id;$('headQ').value=`${x.no} · ${x.h.name}`;closeLb();headInfo();
-  const cur=+(E[date]?.[x.k]?.[x.h.id])||0;if(cur&&!$('amt').value)$('amt').value=cur.toLocaleString('en-US');
+  const cur=+(E[date]?.[x.k]?.[x.h.id])||0;if(cur&&!$('amt').value)$('amt').value=cur.toLocaleString('en-US');$('narr').value=E[date]?.nt?.[sel]||'';
   if(x.k==='i'&&isDrw(x.h)){openDrPanel();return}
   closeDrPanel();
   if(focusAmt){$('amt').focus();$('amt').select()}
@@ -247,11 +247,12 @@ function drCollect(){const br={};let bad=false;$('drRows').querySelectorAll('inp
 function drTotal(){const br=drCollect()||{};const t=r2(Object.values(br).reduce((a,b)=>a+b,0));$('drTot').textContent=money(t);$('amt').value=t?t.toLocaleString('en-US'):'';return t}
 function drSave(){
   const br=drCollect();if(!br)return;const[k,id]=sel.split(':');const v=r2(Object.values(br).reduce((a,b)=>a+b,0));
-  setEntry(date,k,id,v,br);closeDrPanel();$('amt').value='';const nm=headById(k,id)?.name;setSel('');$('headQ').focus();
+  setEntry(date,k,id,v,br,$('narr').value);closeDrPanel();$('amt').value='';const nm=headById(k,id)?.name;setSel('');$('headQ').focus();
   $('headInfo').textContent=`${nm}: ${v?money(v)+' saved ('+Object.keys(br).length+' doctor entries)':'removed'}`;toast(`${nm}: ${v?money(v)+' saved':'removed'}`,'good');
 }
 function setSel(v){
-  sel=v;if(!v){$('headQ').value='';closeDrPanel();headInfo();return}
+  sel=v;if(!v){$('headQ').value='';$('narr').value='';closeDrPanel();headInfo();return}
+  $('narr').value=E[date]?.nt?.[v]||'';
   const[k,id]=v.split(':');const list=H[k==='i'?'income':'expense'];const i=list.findIndex(h=>h.id===id);if(i<0)return;
   $('headQ').value=`${headNo(k,i)} · ${list[i].name}`;headInfo();
   if(k==='i'&&isDrw(list[i]))openDrPanel();else closeDrPanel();
@@ -262,14 +263,14 @@ function listHTML(k){
   const en=E[date]?.[k]||{},hs=H[k==='i'?'income':'expense'].filter(h=>en[h.id]);
   if(!hs.length)return '<li class="none">No entries yet</li>';
   const lk=isLocked(date)||!canWrite();
-  const brs=E[date]?.dr||{};
-  return hs.map(h=>`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${esc(h.id)}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button><button type="button" data-ed="${k}:${esc(h.id)}"${lk?' disabled':''}>Edit</button><button type="button" data-del="${k}:${esc(h.id)}" aria-label="Delete"${lk?' disabled':''}>✕</button></li>`).join('');
+  const brs=E[date]?.dr||{},nts=E[date]?.nt||{};
+  return hs.map(h=>`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${nts[k+':'+h.id]?`<span class="drs nar">${esc(nts[k+':'+h.id])}</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${esc(h.id)}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button><button type="button" data-ed="${k}:${esc(h.id)}"${lk?' disabled':''}>Edit</button><button type="button" data-del="${k}:${esc(h.id)}" aria-label="Delete"${lk?' disabled':''}>✕</button></li>`).join('');
 }
 function fillForm(){
   if(!date)return;
   $('incList').innerHTML=listHTML('i');$('expList').innerHTML=listHTML('e');
   const lk=isLocked(date),dis=!canWrite()||lk;
-  ['headQ','amt','addBtn','calcBtn','clearDay'].forEach(i=>$(i).disabled=dis);
+  ['headQ','amt','narr','addBtn','calcBtn','clearDay'].forEach(i=>$(i).disabled=dis);
   const d=pd(date);$('dayname').textContent=`${WD[d.getDay()]} · ${ymName(date.slice(0,7))}`;
   $('date').value=date;
   const c=CL[date];
@@ -293,22 +294,24 @@ function headInfo(){
   const a=acc(headAcc(h)),m=acc(headMoney(h));
   $('headInfo').textContent=(k==='i'?`Dr ${m.name} · Cr ${a.name}`:`Dr ${a.name} · Cr ${m.name}`)+(cur?` · is din pehle se ${money(cur)} hai, naya amount us ki jagah aayega`:'');
 }
-function setEntry(d,k,id,v,br){
+function setEntry(d,k,id,v,br,nt){
   if(isLocked(d)){status('Ye din band hai');return}
   const old=+(E[d]?.[k]?.[id])||0;const oldBr=JSON.stringify(E[d]?.dr?.[id]||null);
-  if(old===v&&(br===undefined||JSON.stringify(v?br:null)===oldBr))return;
-  const en=E[d]?{i:{...E[d].i},e:{...E[d].e},dr:{...(E[d].dr||{})}}:{i:{},e:{},dr:{}};
+  const nk=k+':'+id,oldNt=E[d]?.nt?.[nk]||'',newNt=nt===undefined?oldNt:(v?String(nt).trim().slice(0,200):'');
+  if(old===v&&newNt===oldNt&&(br===undefined||JSON.stringify(v?br:null)===oldBr))return;
+  const en=E[d]?{i:{...E[d].i},e:{...E[d].e},dr:{...(E[d].dr||{})},nt:{...(E[d].nt||{})}}:{i:{},e:{},dr:{},nt:{}};
   if(v)en[k][id]=v;else delete en[k][id];
+  if(v&&newNt)en.nt[nk]=newNt;else delete en.nt[nk];
   if(k==='i'){if(v&&br&&Object.keys(br).length)en.dr[id]=br;else if(!v||br!==undefined)delete en.dr[id]}
   if(!Object.keys(en.i).length&&!Object.keys(en.e).length)delete E[d];else E[d]=en;
   dirty.add(d);status('Saving…');bump();fillForm();renderSheet();
-  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}`);
+  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}${newNt?' · '+newNt:''}`);
   return flush(d);
 }
 function flush(d){
   if(!dirty.has(d))return Promise.resolve();
   const en=E[d];
-  return write('entries/'+d,en?{date:d,i:en.i,e:en.e,dr:en.dr||{},t:Date.now()}:null).then(()=>{dirty.delete(d);if(local)status('Saved in this browser')},()=>{});
+  return write('entries/'+d,en?{date:d,i:en.i,e:en.e,dr:en.dr||{},nt:en.nt||{},t:Date.now()}:null).then(()=>{dirty.delete(d);if(local)status('Saved in this browser')},()=>{});
 }
 function setDate(d){date=d;const ym=d.slice(0,7);if(ym!==month){month=ym;$('month').value=ym;renderSheet()}if(sel)headInfo();fillForm();if(!$('drPanel').hidden)openDrPanel();snap()}
 function renderSheet(){
@@ -791,15 +794,16 @@ function pdfReceipt(k,id){
   let yy=tbl(doc,y,['Particulars','Account','Amount (Rs)'],[[h.name,k==='i'?`Dr ${m.name} / Cr ${a.name}`:`Dr ${a.name} / Cr ${m.name}`,pm(v)]],{columnStyles:{2:{halign:'right'}}});
   doc.setFontSize(10);doc.text(`Amount in words: Rupees ${words(v)} only`,40,yy);yy+=16;
   doc.text(`${k==='i'?'Received in':'Paid from'}: ${m.name}`,40,yy);
+  {const nt=E[date]?.nt?.[k+':'+id];if(nt){yy+=16;const ls=doc.splitTextToSize('Narration: '+nt,W-80);doc.text(ls,40,yy);yy+=(ls.length-1)*12}}
   signs(doc,W,yy+10,k==='i'?['Received by','Cashier','Approved by']:['Prepared by','Paid by','Receiver signature']);
   savePdf(doc,`${no}.pdf`);
 }
 function pdfDay(d){
   if(!pdfReady())return;
-  const en=E[d]||{i:{},e:{}},f=dayFigures(d),c=CL[d];
+  const en=E[d]||{i:{},e:{}},f=dayFigures(d),c=CL[d],nn=(k,id)=>en.nt?.[k+':'+id]?'\n'+en.nt[k+':'+id]:'';
   const{doc,W,y}=pdfDoc('DAILY CASH VOUCHER',longDate(d)+(c?' · CLOSED':''));
-  const rI=H.income.filter(h=>+en.i?.[h.id]).map((h,i)=>[i+1,h.name,acc(headMoney(h)).name,pm(en.i[h.id])]);
-  const rE=H.expense.filter(h=>+en.e?.[h.id]).map((h,i)=>[i+1,h.name,acc(headMoney(h)).name,pm(en.e[h.id])]);
+  const rI=H.income.filter(h=>+en.i?.[h.id]).map((h,i)=>[i+1,h.name+nn('i',h.id),acc(headMoney(h)).name,pm(en.i[h.id])]);
+  const rE=H.expense.filter(h=>+en.e?.[h.id]).map((h,i)=>[i+1,h.name+nn('e',h.id),acc(headMoney(h)).name,pm(en.e[h.id])]);
   const cs={columnStyles:{0:{cellWidth:28},3:{halign:'right'}}};
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Receipts',40,y);
   let yy=tbl(doc,y+6,['#','Head','Received in','Amount'],[...rI,[{content:'Total receipts',colSpan:3,styles:{fontStyle:'bold'}},{content:pm(f.ai),styles:{fontStyle:'bold',halign:'right'}}]],cs);
@@ -1618,12 +1622,13 @@ $('headQ').addEventListener('keydown',e=>{
 $('headLb').addEventListener('mousedown',e=>{const li=e.target.closest('[data-i]');if(li){e.preventDefault();pickHead(lbItems[+li.dataset.i])}});
 $('headQ').addEventListener('blur',()=>setTimeout(closeLb,150));
 $('amt').addEventListener('input',()=>$('amt').classList.remove('bad'));
+$('amt').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('drPanel').hidden&&sel){e.preventDefault();if(parse($('amt').value)===null){$('amt').classList.add('bad');return}$('narr').focus()}});
 $('ef').addEventListener('submit',e=>{
   e.preventDefault();
   if(!sel){$('headInfo').textContent='Pehle head chunein.';$('headQ').focus();return}
   if(!$('drPanel').hidden){drSave();return}
   const v=parse($('amt').value);if(v===null){$('amt').classList.add('bad');$('amt').focus();return}
-  const[k,id]=sel.split(':');setEntry(date,k,id,v);
+  const[k,id]=sel.split(':');setEntry(date,k,id,v,undefined,$('narr').value);
   $('amt').value='';setSel('');$('headQ').focus();
   $('headInfo').textContent=`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`;toast(`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`,'good');
 });
@@ -2223,7 +2228,7 @@ async function connect(){
   db.collection('audit').where('d','>=',addDays(todayISO(),-60)).onSnapshot(s=>{AU={};s.docs.forEach(x=>{const d=x.data();AU[x.id]={d:x.id,ev:[...(d.ev||[])]}});done('au')},fail);
   db.collection('entries').onSnapshot(s=>{
     const keep={};dirty.forEach(d=>keep[d]=E[d]);
-    E={};s.docs.forEach(x=>{const d=x.data();E[x.id]={i:{...(d.i||{})},e:{...(d.e||{})},dr:JSON.parse(JSON.stringify(d.dr||{}))}});
+    E={};s.docs.forEach(x=>{const d=x.data();E[x.id]={i:{...(d.i||{})},e:{...(d.e||{})},dr:JSON.parse(JSON.stringify(d.dr||{})),nt:{...(d.nt||{})}}});
     dirty.forEach(d=>{if(keep[d])E[d]=keep[d];else delete E[d]});
     done('e');
   },fail);
