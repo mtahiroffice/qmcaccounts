@@ -27,6 +27,8 @@ const API = {
   get: fn("records:get"),
   set: fn("records:set"),
   remove: fn("records:remove"),
+  legacyPending: fn("records:legacyPending"),
+  migrateLegacy: fn("records:migrateLegacy"),
 };
 
 if (!url) {
@@ -325,6 +327,20 @@ function boot(me) {
     return showGate("pending");
   }
   started = true;
+  const admin = me.role === "owner" || me.role === "admin";
+  (admin ? moveOldData() : Promise.resolve()).then(() => launch(me));
+}
+// Data saved in the old single table is moved into the per-kind tables once (admin sign-in).
+async function moveOldData() {
+  try {
+    if (!(await client.query(API.legacyPending, {}))) return;
+    for (let i = 0; i < 200; i++) {
+      const r = await client.mutation(API.migrateLegacy, {});
+      if (!r.left) break;
+    }
+  } catch (e) { console.warn("data move skipped", e); }
+}
+function launch(me) {
   const db = makeDb();
   const user = makeUser(me);
   window.claude = {

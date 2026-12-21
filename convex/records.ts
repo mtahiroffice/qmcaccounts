@@ -1,25 +1,29 @@
 import { query, mutation } from "./_generated/server";
-import type { QueryCtx } from "./_generated/server";
+import type { QueryCtx, MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { atLeast, forbidden, requireRole } from "./lib/access";
+import { TABLES, extraColumns, isColl } from "./lib/tables";
+import type { Coll } from "./lib/tables";
 
-const COLLS = ["config", "entries", "months", "jv", "close", "staff", "payroll", "adv", "audit", "doctors", "books"];
-const ADMIN_ONLY = new Set(["config", "staff", "payroll", "doctors"]);
+const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors"]);
 const KEY_RE = /^[A-Za-z0-9_.:@+~-]{1,200}$/;
 const MAX_PER_COLLECTION = 12000;
 
-function parsePath(path: string) {
+function parsePath(path: string): { coll: Coll; key: string } {
   const i = path.indexOf("/");
   const coll = path.slice(0, i);
   const key = path.slice(i + 1);
-  if (i < 1 || !COLLS.includes(coll) || !KEY_RE.test(key)) forbidden("Invalid record path: " + path);
-  return { coll, key };
+  if (i < 1 || !isColl(coll) || !KEY_RE.test(key)) forbidden("Invalid record path: " + path);
+  return { coll: coll as Coll, key };
 }
 
-async function findRecord(ctx: QueryCtx, coll: string, key: string) {
-  return await ctx.db
-    .query("records")
-    .withIndex("by_coll_and_key", (q) => q.eq("coll", coll).eq("key", key))
+// Each kind of record lives in its own table (see lib/tables.ts); all share the same columns.
+const table = (coll: Coll) => TABLES[coll] as any;
+
+async function findRecord(ctx: QueryCtx, coll: Coll, key: string): Promise<any | null> {
+  return await (ctx.db as any)
+    .query(table(coll))
+    .withIndex("by_key", (q: any) => q.eq("key", key))
     .unique();
 }
 
@@ -27,7 +31,7 @@ const isLocked = async (ctx: QueryCtx, date: unknown) =>
   typeof date === "string" && (await findRecord(ctx, "close", date)) !== null;
 
 /** The date a record belongs to, for day-lock checks. */
-function dateOf(coll: string, key: string, data: any): string | undefined {
+function dateOf(coll: Coll, key: string, data: any): string | undefined {
   if (coll === "entries") return key;
   if (coll === "jv" || coll === "adv") return typeof data?.date === "string" ? data.date : undefined;
   return undefined;
@@ -41,12 +45,10 @@ export const list = query({
   returns: v.array(vRecord),
   handler: async (ctx, { coll, fromKey }) => {
     await requireRole(ctx, "viewer");
-    if (!COLLS.includes(coll)) forbidden("Unknown collection");
-    const rows = await ctx.db
-      .query("records")
-      .withIndex("by_coll_and_key", (q) =>
-        fromKey === undefined ? q.eq("coll", coll) : q.eq("coll", coll).gte("key", fromKey),
-      )
+    if (!isColl(coll)) forbidden("Unknown collection");
+    const rows: any[] = await (ctx.db as any)
+      .query(table(coll))
+      .withIndex("by_key", (q: any) => (fromKey === undefined ? q : q.gte("key", fromKey)))
       .take(MAX_PER_COLLECTION);
     return rows.map((r) => ({ key: r.key, data: r.data }));
   },
@@ -79,11 +81,11 @@ export const set = mutation({
       const oldDate = existing ? dateOf(coll, key, existing.data) : undefined;
       if ((await isLocked(ctx, newDate)) || (await isLocked(ctx, oldDate))) forbidden("Ye din band hai");
     }
-    const now = Date.now();
+    const row = { key, data, updatedAt: Date.now(), updatedBy: me.userId, ...extraColumns(coll, key, data) };
     if (existing === null) {
-      await ctx.db.insert("records", { coll, key, data, updatedAt: now, updatedBy: me.userId });
+      await (ctx.db as any).insert(table(coll), row);
     } else {
-      await ctx.db.patch("records", existing._id, { data, updatedAt: now, updatedBy: me.userId });
+      await (ctx.db as any).replace(existing._id, row);
     }
     if (coll !== "audit") {
       await ctx.db.insert("changeLog", {
@@ -106,8 +108,46 @@ export const remove = mutation({
       if (coll !== "entries") forbidden("Delete sirf owner/admin kar sakte hain");
       if (await isLocked(ctx, key)) forbidden("Ye din band hai");
     }
-    await ctx.db.delete("records", existing._id);
+    await (ctx.db as any).delete(existing._id);
     await ctx.db.insert("changeLog", { coll, key, action: "delete", before: existing.data, userId: me.userId });
     return null;
+  },
+});
+
+/* ---------- one-time move of data from the old single `records` table ---------- */
+
+/** True while old-format rows still exist (admins only). */
+export const legacyPending = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    await requireRole(ctx, "admin");
+    return (await ctx.db.query("records").first()) !== null;
+  },
+});
+
+/** Moves up to 200 old rows into their new tables; returns how many are left. Safe to repeat. */
+export const migrateLegacy = mutation({
+  args: {},
+  returns: v.object({ moved: v.number(), left: v.boolean() }),
+  handler: async (ctx: MutationCtx) => {
+    await requireRole(ctx, "admin");
+    const rows = await ctx.db.query("records").take(200);
+    let moved = 0;
+    for (const r of rows) {
+      if (isColl(r.coll)) {
+        const coll = r.coll as Coll;
+        const exists = await findRecord(ctx, coll, r.key);
+        if (exists === null) {
+          await (ctx.db as any).insert(table(coll), {
+            key: r.key, data: r.data, updatedAt: r.updatedAt, updatedBy: r.updatedBy,
+            ...extraColumns(coll, r.key, r.data),
+          });
+          moved++;
+        }
+      }
+      await ctx.db.delete("records", r._id);
+    }
+    return { moved, left: (await ctx.db.query("records").first()) !== null };
   },
 });

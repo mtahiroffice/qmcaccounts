@@ -9,6 +9,14 @@ export const vRole = v.union(
   v.literal("pending"),
 );
 
+const recordFields = <E extends Record<string, any>>(extra: E) => ({
+  key: v.string(),
+  data: v.any(),
+  updatedAt: v.number(),
+  updatedBy: v.id("users"),
+  ...extra,
+});
+
 export default defineSchema({
   users: defineTable({}),
 
@@ -16,9 +24,40 @@ export default defineSchema({
   members: defineTable({ userId: v.id("users"), role: vRole })
     .index("by_userId", ["userId"]),
 
-  // Every record of the books, one document per item:
-  // coll = entries | jv | close | staff | payroll | adv | doctors | months | config | audit
-  // key  = the item's id (a date for entries / close / audit, a month for payroll).
+  // ---- The books, one table per kind of data ----
+  // Every table keeps the document the app works with in `data`, plus indexed
+  // columns (key, date / month) so each table can be browsed and queried on its own.
+
+  // One document per day: income, expenses and doctor figures (key = YYYY-MM-DD).
+  dailyEntries: defineTable(recordFields({ date: v.string() }))
+    .index("by_key", ["key"]).index("by_date", ["date"]),
+  // A closed day (key = YYYY-MM-DD): cash count and lock.
+  dayClosings: defineTable(recordFields({ date: v.string() }))
+    .index("by_key", ["key"]).index("by_date", ["date"]),
+  // Journal, payment and receipt vouchers.
+  journalVouchers: defineTable(recordFields({ date: v.optional(v.string()) }))
+    .index("by_key", ["key"]).index("by_date", ["date"]),
+  // Advances / loans given.
+  advances: defineTable(recordFields({ date: v.optional(v.string()) }))
+    .index("by_key", ["key"]).index("by_date", ["date"]),
+  // Employees.
+  staff: defineTable(recordFields({ name: v.optional(v.string()) })).index("by_key", ["key"]),
+  // Monthly payroll sheets (key = YYYY-MM).
+  payroll: defineTable(recordFields({ ym: v.string() }))
+    .index("by_key", ["key"]).index("by_ym", ["ym"]),
+  // Doctors and their share rules.
+  doctors: defineTable(recordFields({ name: v.optional(v.string()) })).index("by_key", ["key"]),
+  // Previous-month detail (key = YYYY-MM).
+  monthlyDetails: defineTable(recordFields({ ym: v.string() }))
+    .index("by_key", ["key"]).index("by_ym", ["ym"]),
+  // Cheque register and bank reconciliation.
+  bankBooks: defineTable(recordFields({})).index("by_key", ["key"]),
+  // Settings: chart of accounts, heads, budget, logo (admin only).
+  settings: defineTable(recordFields({})).index("by_key", ["key"]),
+  // Activity log of the app (key = day).
+  auditLog: defineTable(recordFields({})).index("by_key", ["key"]),
+
+  // Old single table, only read once to move existing data into the tables above.
   records: defineTable({
     coll: v.string(),
     key: v.string(),
