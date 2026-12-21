@@ -2654,7 +2654,7 @@ function renderRephub(){
   if(!$('rhBody'))return;
   const q=($('rhQ').value||'').trim().toLowerCase();$('rhSub').textContent=perText();
   const card=x=>`<div class="rhc"><b>${esc(x.n)}</b><p>${esc(x.d)}</p>${x.sel?`<select data-rhacc aria-label="Account">${accOptions(hubAcc)}</select>`:''}<div class="foot"><button type="button" data-rh="open" data-id="${x.id}">Open</button>${x.o?'':`<button type="button" data-rh="xls" data-id="${x.id}">Excel</button><button type="button" data-rh="pdf" data-id="${x.id}">PDF</button>`}</div></div>`;
-  const html=HUB.map(g=>{const its=g.items.filter(x=>!q||(x.n+' '+x.d).toLowerCase().includes(q));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
+  const html=HUB.map(g=>{const its=g.items.filter(x=>(!isViewer()||VIEWER_V.has(x.v))&&(!q||(x.n+' '+x.d).toLowerCase().includes(q)));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
   $('rhBody').innerHTML=html||'<p class="hint">Koi report nahi mili.</p>';
   const s=$('rhBody').querySelector('[data-rhacc]');if(s)s.value=hubAcc;
 }
@@ -2700,7 +2700,8 @@ function renderView(){
 }
 function renderAll(){bump();renderView()}
 function showView(){
-  const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'home';
+  const h=location.hash.slice(1);
+  if(isViewer()&&!VIEWER_V.has(h)){location.hash='rephub';return}view=VIEWS.includes(h)?h:'home';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
   document.querySelectorAll('nav a, .bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('pbar').hidden=!['rephub','journal','vouchers','analysis','doctors','ledger','trial','pnl','balance','reports','search','assets'].includes(view);
@@ -3087,10 +3088,10 @@ let cmdItems=[],cmdIx=0;
 function cmdBuild(q){
   const s=q.trim().toLowerCase(),w=s.split(/\s+/).filter(Boolean),hit=t=>w.every(x=>t.toLowerCase().includes(x));const out=[];
   const d=cmdDate(s);if(d)out.push({g:'Date',k:'date',t:'Open '+longDate(d),sub:'Daily entry',run:()=>{location.hash='entry';setDate(d)}});
-  CMD_VIEWS.forEach(([v,n])=>{if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
+  CMD_VIEWS.forEach(([v,n])=>{if(isViewer()&&!VIEWER_V.has(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
   const acts=[['Naya payment voucher',()=>{location.hash='vouchers';vNew('pay')}],['Naya receipt voucher',()=>{location.hash='vouchers';vNew('rcv')}],['Bank reconciliation',()=>{location.hash='banking';bkTab='rec';renderBanking(1)}],['Cheque register',()=>{location.hash='banking';bkTab='chq';renderBanking(1)}],['Budget vs actual',()=>{location.hash='analysis';anTab='budget';renderAnalysis(1)}],['Logout (data safe)',()=>logout()],['Nayi entry (aaj)',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}],['Naya journal voucher',()=>{location.hash='journal';jvNew()}],['Aaj ka din band karein',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{if(!isLocked(todayISO()))openClose()},50)}],['Day voucher PDF (aaj)',()=>pdfDay(todayISO())],['Monthly closing Excel',()=>$('xlsMonth').click()],['Accounts Excel',()=>$('xlsAcc').click()],['Database download',()=>$('dbDown')?.click()]];
-  acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
-  if(s){
+  if(!isViewer())acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
+  if(s&&!isViewer()){
     [...H.income.map((h,i)=>['i',h,i]),...H.expense.map((h,i)=>['e',h,i])].forEach(([k,h,i])=>{if(h.off)return;const no=headNo(k,i);if(hit(h.name)||String(no)===s)out.push({g:'Heads (aaj ki entry)',k:'head',t:`${no} · ${h.name}`,sub:k==='i'?'Income':'Expense',run:()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{setSel(k+':'+h.id);if($('drPanel')?.hidden!==false){$('amt').focus()}},60)}})});
     accounts().forEach(a=>{if(!a.off&&(hit(a.name)||a.code===s))out.push({g:'Accounts (ledger)',k:'acc',t:`${a.code} · ${a.name}`,sub:TL[a.type],run:()=>{location.hash='ledger';setTimeout(()=>{$('ledAcc').innerHTML=accOptions(a.id);$('ledAcc').value=a.id;renderLedger()},50)}})});
     Object.values(typeof DR==='object'?DR:{}).forEach(x=>{if(hit(x.name))out.push({g:'Doctors',k:'doc',t:x.name,sub:x.spec||'',run:()=>{location.hash='doctors';setTimeout(()=>{$('drSel').value=x.id;renderDrDetail()},60)}})});
@@ -3133,10 +3134,23 @@ function gShow(w){['gLoading','gLogin','gSetup','gNo'].forEach(i=>$(i).hidden=i!
   const f={Login:'gUser',Setup:'gsName'}[w];if(f)setTimeout(()=>{const el=$(f);if(el&&!el.value)el.focus();else if(w==='Login')$('gPass').focus()},30)}
 function lockApp(){appUser=null;document.body.classList.add('locked');$('gate').hidden=false}
 function unlockApp(){document.body.classList.remove('locked');$('gate').hidden=true}
+/* ---------- viewer role: reports, P&L and daily records only ---------- */
+const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
+const isViewer=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='viewer')||!!window.__viewer}catch(e){return !!window.__viewer}};
+function viewerMode(){
+  const on=isViewer();document.body.classList.toggle('viewer',on);
+  if(!document.getElementById('viewerCss')){const st=document.createElement('style');st.id='viewerCss';
+    st.textContent='body.viewer #ef,body.viewer #drPanel,body.viewer #closeBtn,body.viewer #clearDay,body.viewer #v-entry [data-ed],body.viewer #v-entry [data-del],body.viewer #rhAll,body.viewer #v-setup .box:not(#myBox):not(#myBox2),body.viewer #setupRO,body.viewer #v-setup .vh p{display:none!important}';document.head.appendChild(st)}
+  document.querySelectorAll('nav a, .bnav a').forEach(a=>{const v=(a.getAttribute('href')||'').slice(1);a.style.display=on&&!VIEWER_V.has(v)?'none':''});
+  document.querySelectorAll('nav .ng').forEach(p=>{let n=p.nextElementSibling,any=false;while(n&&!n.classList.contains('ng')){if(n.tagName==='A'&&n.style.display!=='none')any=true;n=n.nextElementSibling}p.style.display=on&&!any?'none':''});
+  document.querySelectorAll('nav a[href="#setup"] span').forEach(sp=>{if(!sp.dataset.o)sp.dataset.o=sp.textContent;sp.textContent=on?'My account':sp.dataset.o});
+  if(on&&!VIEWER_V.has(location.hash.slice(1)))location.hash='rephub';
+}
 function applyRole(){
   if(!appUser)return;
   role.admin=!!claudeRole.admin&&appUser.role==='admin';role.write=!!claudeRole.write&&appUser.role!=='viewer';role.name=appUser.name;
   $('me').textContent=appUser.name;$('roleTag').textContent=ROLE_L[appUser.role]||appUser.role;
+  viewerMode();
 }
 function gateCheck(){
   $('gOrg').textContent=(C.org||'Qadir Medical Complex')+' · hospital accounts';
