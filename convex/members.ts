@@ -65,6 +65,25 @@ export const setRole = mutation({
   },
 });
 
+/** Remove a member: the account loses all access to the books. */
+export const remove = mutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const me = await requireRole(ctx, "admin");
+    if (me.userId === userId) forbidden("Aap apna account delete nahi kar sakte");
+    const target = await ctx.db
+      .query("members")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    if (target === null) forbidden("User not found");
+    if (target.role === "owner") forbidden("Owner delete nahi ho sakta");
+    if (me.role !== "owner" && target.role === "admin") forbidden("Admin sirf owner delete kar sakta hai");
+    await ctx.db.delete("members", target._id);
+    return null;
+  },
+});
+
 /** Recent server-side change history (admin). */
 export const recentChanges = query({
   args: { limit: v.optional(v.number()) },

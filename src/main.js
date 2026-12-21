@@ -18,6 +18,7 @@ const API = {
   names: fn("members:names"),
   members: fn("members:list"),
   setRole: fn("members:setRole"),
+  removeMember: fn("members:remove"),
   changes: fn("members:recentChanges"),
   tagDevice: fn("security:tagDevice"),
   logFailed: fn("security:logFailed"),
@@ -365,7 +366,8 @@ function extras(me) {
   $("srvLogBox").hidden = false;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", pending: "Pending (no access)" };
-  client.onUpdate(API.members, {}, (list) => {
+  let rmId = null, lastList = [];
+  const drawUsers = (list) => {
     const rows = [...list].sort((a, b) => (a.role === "pending" ? -1 : 0) - (b.role === "pending" ? -1 : 0) || a.joined - b.joined);
     $("usersT").tBodies[0].innerHTML = rows
       .map((m) => {
@@ -374,11 +376,25 @@ function extras(me) {
           .filter((r) => me.role === "owner" || r !== "admin")
           .map((r) => `<option value="${r}"${r === m.role ? " selected" : ""}>${ROLES[r]}</option>`)
           .join("");
-        return `<tr><td class="l"><b>${esc(m.username || "(no name)")}</b>${m.userId === me.userId ? ' <span class="hint">· you</span>' : ""}</td><td class="l">${locked ? ROLES[m.role] : `<select data-uid="${esc(m.userId)}" aria-label="Role">${opts}</select>`}</td><td>${new Date(m.joined).toLocaleDateString("en-GB")}</td></tr>`;
+        return `<tr><td class="l"><b>${esc(m.username || "(no name)")}</b>${m.userId === me.userId ? ' <span class="hint">· you</span>' : ""}</td><td class="l">${locked ? ROLES[m.role] : `<select data-uid="${esc(m.userId)}" aria-label="Role">${opts}</select>`}</td><td>${new Date(m.joined).toLocaleDateString("en-GB")}</td><td class="l">${locked || m.userId === me.userId ? "" : rmId === m.userId ? `<span style="display:flex;gap:6px"><button class="btn-danger btn-sm" data-rmgo="${esc(m.userId)}">Haan, delete</button><button class="btn-sm" data-rmx>Cancel</button></span>` : `<button class="btn-sm" data-rm="${esc(m.userId)}">Delete</button>`}</td></tr>`;
       })
       .join("");
     const pend = rows.filter((m) => m.role === "pending").length;
-    $("usersMsg").textContent = pend ? `${pend} naye account role ka intezar kar rahe hain.` : "";
+    if (!$("usersMsg").dataset.keep) $("usersMsg").textContent = pend ? `${pend} naye account role ka intezar kar rahe hain.` : "";
+  };
+  client.onUpdate(API.members, {}, (list) => { lastList = list; drawUsers(list); });
+  $("usersT").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-rm],[data-rmgo],[data-rmx]");
+    if (!b) return;
+    if (b.dataset.rm) { rmId = b.dataset.rm; return drawUsers(lastList); }
+    if ("rmx" in b.dataset) { rmId = null; return drawUsers(lastList); }
+    try {
+      await client.mutation(API.removeMember, { userId: b.dataset.rmgo });
+      $("usersMsg").textContent = "User delete ho gaya.";
+    } catch (err) {
+      $("usersMsg").textContent = err?.data?.message || "User delete nahi hua.";
+    }
+    rmId = null;
   });
   $("usersT").addEventListener("change", async (e) => {
     const s = e.target.closest("[data-uid]");
