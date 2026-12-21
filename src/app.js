@@ -73,7 +73,7 @@ function write(path,data){
   chains[path]=(chains[path]||Promise.resolve()).catch(()=>{}).then(run).then(()=>status('All changes saved'),e=>{status(e&&e.code==='quota_exceeded'?'Storage full — not saved':e&&e.code==='invalid_argument'?'Aap ko ye badalne ki ijazat nahi':'Could not save — check connection');throw e});
   return chains[path];
 }
-function status(t){$('status').textContent=t}
+function status(t){$('status').textContent=t;if(/could not|not saved|storage full|ijazat/i.test(t||''))try{toast(t,'bad')}catch(e){}}
 function audit(action,detail){
   const d=todayISO(),ev={t:Date.now(),u:role.id||'',a:action,x:String(detail).slice(0,300)};
   const doc=AU[d]||{d,ev:[]};AU[d]={d,ev:[...doc.ev,ev].slice(-800)};
