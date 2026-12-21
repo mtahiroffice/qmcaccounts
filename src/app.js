@@ -741,9 +741,11 @@ const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 
 /* ---------- PDF ---------- */
 const GREEN=[0,168,98];
+const trAny=x=>{const T=window.__tr;if(!T||window.__lang?.()!=='en')return x;if(typeof x==='string')return T(x);if(Array.isArray(x))return x.map(trAny);if(x&&typeof x==='object'&&typeof x.content==='string')return{...x,content:T(x.content)};return x};
 function pdfDoc(title,sub,o={}){
   const{jsPDF}=window.jspdf;const doc=o.doc||new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});if(o.doc)doc.addPage('a4',o.landscape?'landscape':'portrait');const W=doc.internal.pageSize.getWidth();
   doc._t=title;doc._org=C.org||'Qadir Medical Complex';
+  if(!doc._w){doc._w=1;const _t=doc.text.bind(doc),_s=doc.splitTextToSize.bind(doc);doc.text=(t,...a)=>_t(trAny(t),...a);doc.splitTextToSize=(t,...a)=>_s(trAny(t),...a)}
   doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',40,44);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);if(C.addr)doc.text(C.addr,40,58);
@@ -754,7 +756,7 @@ function pdfDoc(title,sub,o={}){
 }
 const PNUM=/^[−-]?\(?[\d,]+(\.\d+)?\)?(\s?(Dr|Cr|%|din))?$/;
 const tbl=(doc,y,head,body,opt={})=>{
-  opt={...opt};const kinds=opt.kinds||[];delete opt.kinds;
+  head=trAny(head);body=trAny(body);opt={...opt};const kinds=opt.kinds||[];delete opt.kinds;
   const cs={};head.forEach((h,c)=>{const vals=body.map(r=>{const v=r[c];return v&&typeof v==='object'?v.content:v}).filter(v=>v!==''&&v!=null);if(c&&vals.length&&vals.filter(v=>PNUM.test(String(v).trim())).length/vals.length>=.6)cs[c]={halign:'right'}});
   const colStyles={...cs,...(opt.columnStyles||{})};delete opt.columnStyles;
   doc.autoTable({startY:y,head:[head],body,theme:'grid',styles:{fontSize:9,cellPadding:4,lineColor:[210,215,212],lineWidth:.4},headStyles:{fillColor:GREEN,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[246,250,247]},columnStyles:colStyles,margin:{left:40,right:40,top:doc._run?48:40,bottom:44},
@@ -906,6 +908,7 @@ function monthSheet(ym){
   return ws;
 }
 function tableSheet(title,sub,header,rows,widths){
+  title=trAny(title);sub=trAny(sub);header=trAny(header);rows=rows.map(r=>r&&r.cells?{...r,cells:trAny(r.cells)}:trAny(r));
   const X=XLSX,ws={},A=(r,c)=>X.utils.encode_cell({r,c});
   ws[A(0,0)]={t:'s',v:title,s:{font:{bold:true,sz:16}}};ws[A(1,0)]={t:'s',v:sub,s:{font:{italic:true,color:{rgb:'5A6168'}}}};
   header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'00A862'}},border:BR,alignment:{horizontal:c?'center':'left',vertical:'center',wrapText:true}}});
@@ -1867,6 +1870,21 @@ async function dbDownload(){
   for(const[name,t]of Object.entries(T))XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([t.cols,...t.rows]),name.slice(0,31));
   const xl=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   const stamp=todayISO();
+  const readmeEN=`QMC accounts - database backup (${stamp})
+${C.org||''}
+
+Files
+- QMC_database.sqlite : the complete record in one SQLite database (${Object.keys(T).length} tables + 3 views).
+    To open it use "DB Browser for SQLite" (free) or any SQLite tool.
+- QMC_database_for_Access.xlsx : one sheet per table.
+    MS Access: External Data > New Data Source > From File > Excel > choose this file >
+    "Import the source data into a new table" > for each sheet tick "First row contains column headings".
+    (Access cannot open an SQLite file directly; it can be "linked" through an ODBC driver.)
+- qmc_backup.json : to restore into QMC accounts (Setup > Restore from backup).
+    The whole zip file can also be used for restore.
+
+Tables: ${Object.entries(T).map(([n,t])=>`${n} (${t.rows.length})`).join(', ')}
+`;
   const readme=`QMC accounts - database backup (${stamp})
 ${C.org||''}
 
@@ -1882,7 +1900,7 @@ Files
 
 Tables: ${Object.entries(T).map(([n,t])=>`${n} (${t.rows.length})`).join(', ')}
 `;
-  const zip=new JSZip();zip.file('QMC_database.sqlite',bin);zip.file('QMC_database_for_Access.xlsx',xl);zip.file('qmc_backup.json',JSON.stringify(backupJSON()));zip.file('README.txt',readme);
+  const zip=new JSZip();zip.file('QMC_database.sqlite',bin);zip.file('QMC_database_for_Access.xlsx',xl);zip.file('qmc_backup.json',JSON.stringify(backupJSON()));zip.file('README.txt',window.__lang?.()==='en'?readmeEN:readme);
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
   audit('Database downloaded',`${Object.values(T).reduce((t,x)=>t+x.rows.length,0)} rows`);
   msg(`Tayyar: ${Object.entries(T).filter(([,t])=>t.rows.length).map(([n,t])=>`${n.replace(/_/g,' ')} ${t.rows.length}`).join(' · ')}`);
