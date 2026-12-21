@@ -3,7 +3,7 @@ import type { QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { atLeast, forbidden, requireRole } from "./lib/access";
 
-const COLLS = ["config", "entries", "months", "jv", "close", "staff", "payroll", "adv", "audit", "doctors"];
+const COLLS = ["config", "entries", "months", "jv", "close", "staff", "payroll", "adv", "audit", "doctors", "books"];
 const ADMIN_ONLY = new Set(["config", "staff", "payroll", "doctors"]);
 const KEY_RE = /^[A-Za-z0-9_.:@+~-]{1,200}$/;
 const MAX_PER_COLLECTION = 12000;
