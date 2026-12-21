@@ -741,7 +741,7 @@ const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 
 /* ---------- PDF ---------- */
 const GREEN=[0,168,98];
-const trAny=x=>{const T=window.__tr;if(!T||window.__lang?.()!=='en')return x;if(typeof x==='string')return T(x);if(Array.isArray(x))return x.map(trAny);if(x&&typeof x==='object'&&typeof x.content==='string')return{...x,content:T(x.content)};return x};
+const trAny=x=>{const T=window.__tr;if(!T||window.__lang?.()==='ur')return x;if(typeof x==='string')return T(x);if(Array.isArray(x))return x.map(trAny);if(x&&typeof x==='object'&&typeof x.content==='string')return{...x,content:T(x.content)};return x};
 function pdfDoc(title,sub,o={}){
   const{jsPDF}=window.jspdf;const doc=o.doc||new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});if(o.doc)doc.addPage('a4',o.landscape?'landscape':'portrait');const W=doc.internal.pageSize.getWidth();
   doc._t=title;doc._org=C.org||'Qadir Medical Complex';
@@ -1434,7 +1434,8 @@ function rxNum(v,h){
   if(m&&(/[,.]/.test(s)||rxNumHead.test(h||''))&&!/^0\d/.test(m[2]))return(m[1]?-1:1)*parseFloat(m[2].replace(/,/g,''));
   return v;
 }
-function rxGet(k){
+function rxGet(k){return window.__asEn?window.__asEn(()=>rxGet0(k)):rxGet0(k)}
+function rxGet0(k){
   const c=RX[k],tb=$(c.id);if(!tb)return null;
   const ths=[...tb.querySelectorAll('thead th')].map(t=>rxClean(t.textContent));
   const trs=[...tb.tBodies].flatMap(b=>[...b.rows]).concat(tb.tFoot?[...tb.tFoot.rows]:[]);
@@ -1900,7 +1901,7 @@ Files
 
 Tables: ${Object.entries(T).map(([n,t])=>`${n} (${t.rows.length})`).join(', ')}
 `;
-  const zip=new JSZip();zip.file('QMC_database.sqlite',bin);zip.file('QMC_database_for_Access.xlsx',xl);zip.file('qmc_backup.json',JSON.stringify(backupJSON()));zip.file('README.txt',window.__lang?.()==='en'?readmeEN:readme);
+  const zip=new JSZip();zip.file('QMC_database.sqlite',bin);zip.file('QMC_database_for_Access.xlsx',xl);zip.file('qmc_backup.json',JSON.stringify(backupJSON()));zip.file('README.txt',window.__lang?.()!=='ur'?readmeEN:readme);
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
   audit('Database downloaded',`${Object.values(T).reduce((t,x)=>t+x.rows.length,0)} rows`);
   msg(`Tayyar: ${Object.entries(T).filter(([,t])=>t.rows.length).map(([n,t])=>`${n.replace(/_/g,' ')} ${t.rows.length}`).join(' · ')}`);
