@@ -1973,6 +1973,34 @@ $('logoFile').onchange=async()=>{const f=$('logoFile').files[0];$('logoFile').va
     setBrand({logo:data,w,h});await write('config/brand',{logo:data,w,h});audit('Logo changed','');m('Logo save ho gaya.')}
   catch(e){m('Logo save nahi hua.')}finally{URL.revokeObjectURL(url)}};
 $('logoDel').onclick=async()=>{setBrand(null);try{await write('config/brand',null);audit('Logo removed','')}catch(e){}$('logoMsg').textContent='Logo hat gaya.'};
+/*stabs-js*/
+{
+const STD={gen:'Hospital details, logo and database backup.',usr:'Staff logins, roles, your own password and login history.',acc:'Chart of accounts, opening balances, daily heads and previous-month detail.'};
+const sv=$('v-setup');
+if(sv&&!sv.dataset.tabInit){
+  sv.dataset.tabInit='1';
+  sv.querySelectorAll('.box').forEach(b=>{
+    const g=['logoBox','dbBox'].includes(b.id)||b.querySelector('#orgName');
+    const u=['uBox','usersBox','myBox','myBox2'].includes(b.id);
+    b.dataset.st=g?'gen':u?'usr':'acc';
+  });
+  const setTab=t=>{
+    if(!STD[t])t='gen';
+    sv.dataset.tab=t;try{sessionStorage.setItem('qmc-stab',t)}catch(e){}
+    sv.querySelectorAll('#stabs [data-st]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.st===t)));
+    const d=$('stabsD');if(d)d.textContent=STD[t];
+    if(window.__i18nRefresh)try{window.__i18nRefresh(d)}catch(e){}
+  };
+  window.setSetupTab=setTab;
+  let t0='gen';try{t0=sessionStorage.getItem('qmc-stab')||'gen'}catch(e){}
+  setTab(t0);
+  $('stabs').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b)setTab(b.dataset.st)});
+  document.addEventListener('click',e=>{
+    const a=e.target.closest&&e.target.closest('a[href="#setup"]');
+    if(a&&!a.closest('nav,.bnav,.side,.sidebar,.topbar,#userMenu'))setTab('acc');
+  },true);
+}
+}
 /*ds-shell*/
 function shellInit(){
   const st=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
