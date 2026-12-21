@@ -1665,7 +1665,7 @@ document.addEventListener('click',e=>{
   const ac=t.closest('[data-as]');if(ac&&!ac.disabled){const cur=ac.textContent||'-';attSet(ac.dataset.as,+ac.dataset.d,ATT_ORDER[(ATT_ORDER.indexOf(cur)+1)%ATT_ORDER.length]);ac.focus()}
 });
 document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip]');const tp=$('tip');if(!el){tp.hidden=true;return}tp.textContent=el.dataset.tip;tp.hidden=false});
-document.addEventListener('mousemove',e=>{const tp=$('tip');if(tp.hidden)return;const w=tp.offsetWidth;tp.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';tp.style.top=(e.clientY+14)+'px'});
+document.addEventListener('mousemove',e=>{const tp=$('tip');if(tp.hidden)return;const w=tp.offsetWidth;const zz=+(getComputedStyle(document.body).zoom)||1;tp.style.left=Math.min(innerWidth/zz-w-8,e.clientX/zz+14)+'px';tp.style.top=(e.clientY/zz+14)+'px'});
 $('date').addEventListener('change',e=>e.target.value&&setDate(e.target.value));
 $('prevDay').onclick=()=>setDate(addDays(date,-1));$('nextDay').onclick=()=>setDate(addDays(date,1));
 $('nextDayBtn').onclick=()=>{setDate(addDays(date,1));window.scrollTo({top:0});$('headQ').focus()};
@@ -2066,7 +2066,9 @@ $('menuBtn').onclick=()=>setMenu(!hdr.classList.contains('open'));$('moreBtn').o
 $('side').addEventListener('click',e=>{if(e.target===$('side')||e.target.closest('nav a'))setMenu(false)});
 addEventListener('hashchange',()=>{setMenu(false);document.querySelectorAll('.bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})});
 let fsz=1;try{fsz=+localStorage.getItem('qmc-fsz')||1}catch(e){}
-const applyFsz=()=>{document.body.style.zoom=fsz===1?'':String(fsz);try{localStorage.setItem('qmc-fsz',fsz)}catch(e){}};applyFsz();
+const autoZ=()=>{const w=innerWidth,h=innerHeight;if(w<1000)return 1;return Math.round(Math.min(1.5,Math.max(.85,Math.min(w/1440,h/800)))*20)/20};
+const applyFsz=()=>{const z=r2(autoZ()*fsz);document.body.style.zoom=z===1?'':String(z);document.documentElement.style.setProperty('--z',z);try{localStorage.setItem('qmc-fsz',fsz)}catch(e){}};applyFsz();
+{let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(applyFsz,120)})}
 $('fszUp').onclick=()=>{fsz=Math.min(1.4,r2(fsz+0.1));applyFsz()};$('fszDn').onclick=()=>{fsz=Math.max(0.8,r2(fsz-0.1));applyFsz()};
 document.addEventListener('click',e=>{const q=e.target.closest('[data-qa]');if(!q)return;const a=q.dataset.qa;
   if(a==='entry'){location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}

@@ -1107,6 +1107,11 @@ body.viewer .stabs,body.viewer .stabs-d{display:none}
  #v-setup .stabs button .st-s{display:none}
  #v-setup .stabs button[aria-selected=true] svg{background:none;color:var(--brand)}
 }
+
+/*autofit*/
+:root{--z:1}
+@media(min-width:1000px){body:not(.locked)>header{height:calc(100vh / var(--z))}}
+.mbox{max-height:calc(100vh / var(--z) - 32px)}
 </style>
 <section class="view" id="v-rephub" hidden>
   <div class="wrap">
