@@ -204,8 +204,9 @@ header nav a[aria-current=page] svg{opacity:1}
   <div class="tb-dd" id="ntWrap"><button type="button" class="tb-i" aria-haspopup="true" aria-expanded="false" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></svg><span class="nt-b" id="ntCount" hidden>0</span></button>
     <div class="tb-p" hidden style="min-width:300px"><h4>Notifications</h4><div id="ntList"></div></div></div>
   <button type="button" class="tb-i" id="thBtn" data-m="auto" aria-label="Theme" title="Theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+  <div class="tb-lang" role="group" aria-label="Language"><button type="button" data-tl="en" title="English">EN</button><button type="button" data-tl="ur" title="Roman Urdu">RU</button><button type="button" data-tl="pk" title="اردو">اردو</button></div>
   <div class="tb-dd"><button type="button" class="tb-u" aria-haspopup="true" aria-expanded="false" aria-label="Account"><i id="umIni">?</i><span id="umName">—</span></button>
-    <div class="tb-p" hidden><h4 id="umRole"></h4><a href="#setup"><span>My account</span></a><button type="button" class="mi" data-logout>Logout</button></div></div>
+    <div class="tb-p" hidden><h4 id="umRole"></h4><div class="tb-row" onclick="event.stopPropagation()"><span>Text size</span><button type="button" class="btn-sm" id="tbFd" aria-label="Smaller text">A−</button><button type="button" class="btn-sm" id="tbFu" aria-label="Larger text">A+</button></div><a href="#setup"><span>My account</span></a><button type="button" class="mi" data-logout>Logout</button></div></div>
 </div>
 <nav class="bnav" aria-label="Quick">
   <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a><a href="#entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Entry</a><a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5"/></svg>Voucher</a><a href="#search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg>Search</a><button type="button" id="moreBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>More</button>
@@ -894,6 +895,11 @@ td.dim,.dim{color:var(--mute)}
 .rhc .foot button{min-height:36px;padding:0 14px;font-size:14px}
 .rhtop{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 0}
 /*ds*/
+.tb-lang{display:flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
+.tb-lang button{min-height:calc(var(--ctl) - 2px);border:0;border-radius:0;box-shadow:none;padding:0 11px;font-size:var(--fs-sm);font-weight:700;background:transparent}
+.tb-lang button.on{background:var(--brand);color:var(--on-brand)}
+.tb-row{display:flex;align-items:center;gap:8px;padding:6px 10px;color:var(--mute);font-size:var(--fs-sm)}.tb-row span{flex:1}
+@media(min-width:1000px){header .sfoot .lgo,header .sfoot .fsz,header .sfoot .langgrp{display:none}}
 @media(min-width:1000px){header .side nav{overflow-y:auto;min-height:0}}
 :root{
  --brand:light-dark(#00834e,#1fbf7f);--brand-700:light-dark(#006b40,#16a066);--on-brand:light-dark(#fff,#031a10);
@@ -3203,6 +3209,8 @@ function shellInit(){
     p.addEventListener('click',()=>{p.hidden=true;b.setAttribute('aria-expanded','false')})});
   document.addEventListener('click',()=>closeDd());
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=dds.find(d=>!d.querySelector('.tb-p').hidden);if(o){closeDd();o.querySelector('[aria-haspopup]').focus()}}});
+  document.querySelectorAll('.tb-lang button').forEach(b=>b.onclick=()=>{const o=document.querySelector('.langgrp .langbtn[data-l="'+b.dataset.tl+'"]');o&&o.click();setTimeout(shellUpdate,120)});
+  $('tbFd').onclick=()=>$('fszDn').click();$('tbFu').onclick=()=>$('fszUp').click();setTimeout(shellUpdate,600);
   document.querySelectorAll('.langbtn').forEach(b=>b.addEventListener('click',()=>setTimeout(shellUpdate,80)));
   {const mo=new MutationObserver(()=>shellUpdate());['me','roleTag'].forEach(i=>{const x=$(i);x&&mo.observe(x,{childList:true,characterData:true,subtree:true})});mo.observe(document.body,{attributes:true,attributeFilter:['class']})}
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.langbtn'))setTimeout(shellUpdate,80)});
@@ -3215,6 +3223,7 @@ function shellUpdate(){
     if(h&&h.getAttribute('aria-expanded')==='false'){h.click()}
     const parts=['QMC'];if(a&&view!=='home'&&h)parts.push(h.textContent.trim());if(a)parts.push(a.querySelector('span').textContent.trim());
     $('crumbs').innerHTML=parts.map(x=>`<span>${esc(x)}</span>`).join('');
+    document.querySelectorAll('.tb-lang button').forEach(b=>{const o=document.querySelector('.langgrp .langbtn[data-l="'+b.dataset.tl+'"]');b.classList.toggle('on',!!(o&&o.classList.contains('on')))});
     $('qaWrap').hidden=vw;$('ntWrap').hidden=vw;
     const nm=($('me').textContent||'').trim();$('umName').textContent=nm||'—';$('umIni').textContent=(nm[0]||'?').toUpperCase();$('umRole').textContent=($('roleTag').textContent||'').trim();
     shellNotify();
