@@ -1112,6 +1112,36 @@ body.viewer .stabs,body.viewer .stabs-d{display:none}
 :root{--z:1}
 @media(min-width:1000px){body:not(.locked)>header{height:calc(100vh / var(--z))}}
 .mbox{max-height:calc(100vh / var(--z) - 32px)}
+
+/*pal2*/
+:root{
+ --brand:light-dark(#2563EB,#5B8DEF);--brand-700:light-dark(#1D4ED8,#3F73D9);--on-brand:light-dark(#fff,#07122a);
+ --accent:light-dark(#0F9D91,#2DC8BB);--navy:#142B4A;
+ --bg:light-dark(#F5F7FA,#0A1322);--card:light-dark(#FFFFFF,#111D33);--ink:light-dark(#172033,#E6ECF5);--mute:light-dark(#64748B,#9AA8BF);
+ --line:light-dark(#E2E8F0,#223250);--mist:light-dark(#EAF1FD,#15264A);--row-hover:light-dark(#F1F5FB,#162A4E);
+ --g:#16A34A;--gd:light-dark(#15803D,#4ADE80);--red:light-dark(#DC2626,#FF8A80);--warn:light-dark(#D97706,#F5B04A);
+ --ok:light-dark(#16A34A,#4ADE80);--info:light-dark(#2563EB,#7AA7F5);--gold:light-dark(#B45309,#F5B04A);
+ --ring:0 0 0 3px light-dark(#2563eb2e,#5b8def4d);--sbg:#142B4A;
+}
+button:hover:not(:disabled),input:hover:not(:disabled):not(:focus),select:hover:not(:disabled):not(:focus){border-color:light-dark(#b6c3d6,#3a5079)}
+.side .brand i{background:linear-gradient(135deg,#2563EB,#0F9D91);color:#fff;box-shadow:0 4px 14px #2563eb55}
+header .side{--card:#1b3557;--line:#2a4468}
+header nav a[aria-current=page]{background:linear-gradient(90deg,#2563eb4d,#2563eb12)}
+header nav a[aria-current=page]::before{background:#5eead4}
+header nav a[aria-current=page] svg{stroke:#5eead4}
+.side .role{background:#0f9d9133;color:#5eead4}
+.kc.hl{background:linear-gradient(135deg,#142B4A,#2563EB);border-color:#2563EB;color:#fff}
+.tb-lang button.on{color:#fff}
+#toasts div.good{border-left-color:#4ade80}
+#gate{background:radial-gradient(900px 600px at 12% 8%,#1f4f93 0,transparent 60%),radial-gradient(800px 600px at 92% 92%,#0b7f77 0,transparent 58%),linear-gradient(160deg,#0a1830,#142B4A)}
+#gate::before{background:#2563EB}#gate::after{background:#0F9D91}
+#gate .gside{background:linear-gradient(155deg,#142B4A 0%,#1b4f9c 100%)}
+.glogo i{color:#142B4A}
+.band{background:linear-gradient(135deg,#142B4A,#1D4ED8)}
+#cmdL li[aria-selected=true],.combo li[aria-selected=true],.vtabs button[aria-selected=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.brand i{background:linear-gradient(135deg,#2563EB,#0F9D91)}
+#gate .primary#gBtn,#gate .primary#gsBtn{background:linear-gradient(135deg,#1D4ED8,#2563EB);box-shadow:0 10px 26px #2563eb55}
+#gate .primary#gBtn:hover:not(:disabled),#gate .primary#gsBtn:hover:not(:disabled){box-shadow:0 16px 34px #2563eb70}
 </style>
 <section class="view" id="v-rephub" hidden>
   <div class="wrap">

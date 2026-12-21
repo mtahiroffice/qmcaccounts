@@ -740,7 +740,7 @@ const saveCOA=()=>write('config/coa',{accounts:C.accounts,start:C.start||'',org:
 const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 
 /* ---------- PDF ---------- */
-const GREEN=[0,168,98];
+const GREEN=[37,99,235];
 const trAny=x=>{const T=window.__tr;if(!T||window.__lang?.()==='ur')return x;if(typeof x==='string')return T(x);if(Array.isArray(x))return x.map(trAny);if(x&&typeof x==='object'&&typeof x.content==='string')return{...x,content:T(x.content)};return x};
 function pdfDoc(title,sub,o={}){
   const{jsPDF}=window.jspdf;const doc=o.doc||new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});if(o.doc)doc.addPage('a4',o.landscape?'landscape':'portrait');const W=doc.internal.pageSize.getWidth();
@@ -912,8 +912,8 @@ function tableSheet(title,sub,header,rows,widths){
   title=trAny(title);sub=trAny(sub);header=trAny(header);rows=rows.map(r=>r&&r.cells?{...r,cells:trAny(r.cells)}:trAny(r));
   const X=XLSX,ws={},A=(r,c)=>X.utils.encode_cell({r,c});
   ws[A(0,0)]={t:'s',v:title,s:{font:{bold:true,sz:16}}};ws[A(1,0)]={t:'s',v:sub,s:{font:{italic:true,color:{rgb:'5A6168'}}}};
-  header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'00A862'}},border:BR,alignment:{horizontal:c?'center':'left',vertical:'center',wrapText:true}}});
-  rows.forEach((row,i)=>{const r=4+i,kind=row.kind||'';(row.cells||row).forEach((v,c)=>{const s={border:BR};if(kind==='grp'){s.font={bold:true};s.fill={fgColor:{rgb:'EAFAF2'}}}if(kind==='tot'){s.font={bold:true};s.border={...BR,top:{style:'medium',color:{rgb:'000000'}}}}if(typeof v==='number'){s.numFmt=NUM;ws[A(r,c)]={t:'n',v:r2(v),s}}else ws[A(r,c)]={t:'s',v:v??'',s}})});
+  header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'2563EB'}},border:BR,alignment:{horizontal:c?'center':'left',vertical:'center',wrapText:true}}});
+  rows.forEach((row,i)=>{const r=4+i,kind=row.kind||'';(row.cells||row).forEach((v,c)=>{const s={border:BR};if(kind==='grp'){s.font={bold:true};s.fill={fgColor:{rgb:'EAF1FD'}}}if(kind==='tot'){s.font={bold:true};s.border={...BR,top:{style:'medium',color:{rgb:'000000'}}}}if(typeof v==='number'){s.numFmt=NUM;ws[A(r,c)]={t:'n',v:r2(v),s}}else ws[A(r,c)]={t:'s',v:v??'',s}})});
   const lr=4+Math.max(rows.length,1);ws[A(lr+1,0)]={t:'s',v:'Generated '+new Date().toLocaleString('en-GB')+' · QMC accounts',s:{font:{italic:true,sz:9,color:{rgb:'8A9096'}}}};
   ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:lr+1,c:header.length-1}});ws['!cols']=widths.map(w=>({wch:w}));ws['!rows']=[{hpt:24},{},{},{hpt:22}];ws['!autofilter']={ref:X.utils.encode_range({s:{r:3,c:0},e:{r:3+Math.max(rows.length,1),c:header.length-1}})};ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:Math.max(header.length-1,1)}},{s:{r:1,c:0},e:{r:1,c:Math.max(header.length-1,1)}}];return ws;
 }
@@ -1458,7 +1458,7 @@ function rxGet0(k){
 }
 function kpiStrip(doc,y,W,kp){
   if(!kp.length)return y;const n=kp.length,gap=8,w=(W-80-(n-1)*gap)/n;
-  kp.forEach(([l,v],i)=>{const x=40+i*(w+gap);doc.setFillColor(243,248,245);doc.setDrawColor(215,225,219);doc.roundedRect(x,y,w,40,4,4,'FD');
+  kp.forEach(([l,v],i)=>{const x=40+i*(w+gap);doc.setFillColor(241,245,251);doc.setDrawColor(215,225,219);doc.roundedRect(x,y,w,40,4,4,'FD');
     doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(100);doc.text(doc.splitTextToSize(l,w-12)[0],x+8,y+14);
     doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(String(v),x+8,y+31)});
   doc.setTextColor(0);doc.setFont('helvetica','normal');return y+54;
