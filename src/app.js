@@ -747,8 +747,9 @@ function pdfDoc(title,sub,o={}){
   doc._t=title;doc._org=C.org||'Qadir Medical Complex';
   if(!doc._w){doc._w=1;const _t=doc.text.bind(doc),_s=doc.splitTextToSize.bind(doc);doc.text=(t,...a)=>_t(trAny(t),...a);doc.splitTextToSize=(t,...a)=>_s(trAny(t),...a)}
   doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');
-  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',40,44);
-  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);if(C.addr)doc.text(C.addr,40,58);
+  let lx=40;if(BRAND.logo&&BRAND.w&&BRAND.h){try{const lh=34,lw=Math.min(90,lh*BRAND.w/BRAND.h);doc.addImage(BRAND.logo,BRAND.logo.startsWith('data:image/jpeg')?'JPEG':'PNG',40,14,lw,lh);lx=40+lw+10}catch(e){}}
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',lx,44);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);if(C.addr)doc.text(C.addr,lx,58);
   doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(title,W-40,44,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(sub,W-40,60,{align:'right'});
   doc.setDrawColor(200);doc.line(40,70,W-40,70);
@@ -1949,6 +1950,29 @@ function toast(msg,kind){const t=document.createElement('div');t.textContent=msg
   const st=$('status');const quiet=/^(Saving…|All changes saved|Loading…|Saved in this browser|Still connecting)/;
   new MutationObserver(()=>{const t=st.textContent;if(!t||quiet.test(t))return;toast(t,/nahi|not|Could|full|ijazat|band hai|cancel/i.test(t)?'bad':/saved|Saved|Posted/i.test(t)?'good':'')}).observe(st,{childList:true,characterData:true,subtree:true});
 }
+/*brand*/
+let BRAND={logo:'',w:0,h:0};
+function applyBrand(){
+  const u=BRAND.logo,mk=(host)=>{if(!host)return;host.textContent='';if(u){const im=new Image();im.alt='';im.src=u;host.appendChild(im)}else{const i=document.createElement('i');i.textContent='Q';host.appendChild(i)}};
+  mk($('gLogo'));mk($('logoPrev'));
+  document.querySelectorAll('.brand').forEach(b=>{let im=b.querySelector('img.bimg');const i=b.querySelector('i');
+    if(u){if(!im){im=new Image();im.className='bimg';im.alt='';b.prepend(im)}im.src=u;im.hidden=false;if(i)i.hidden=true}else{if(im)im.hidden=true;if(i)i.hidden=false}});
+  const d=$('logoDel');if(d)d.hidden=!u;
+}
+function setBrand(b){BRAND={logo:b&&b.logo||'',w:b&&b.w||0,h:b&&b.h||0};try{if(BRAND.logo)localStorage.setItem('qmc-logo',JSON.stringify(BRAND));else localStorage.removeItem('qmc-logo')}catch(e){}applyBrand()}
+try{const c=JSON.parse(localStorage.getItem('qmc-logo')||'null');if(c&&c.logo)setBrand(c);else applyBrand()}catch(e){}
+$('logoPick').onclick=()=>$('logoFile').click();
+$('logoFile').onchange=async()=>{const f=$('logoFile').files[0];$('logoFile').value='';const m=t=>{$('logoMsg').textContent=t};if(!f)return;
+  if(!/^image\//.test(f.type))return m('Sirf image file (PNG, JPG, SVG) chunein.');if(f.size>5e6)return m('Image bohat bari hai (5 MB se kam).');
+  const url=URL.createObjectURL(f);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const nw=img.naturalWidth||256,nh=img.naturalHeight||256,s=Math.min(1,360/Math.max(nw,nh)),w=Math.max(1,Math.round(nw*s)),h=Math.max(1,Math.round(nh*s));
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);let data=c.toDataURL('image/png');
+    if(data.length>350000){const c2=document.createElement('canvas');c2.width=w;c2.height=h;const x=c2.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);data=c2.toDataURL('image/jpeg',.88)}
+    if(data.length>600000)return m('Image bohat bhari hai — chhoti image chunein.');
+    setBrand({logo:data,w,h});await write('config/brand',{logo:data,w,h});audit('Logo changed','');m('Logo save ho gaya.')}
+  catch(e){m('Logo save nahi hua.')}finally{URL.revokeObjectURL(url)}};
+$('logoDel').onclick=async()=>{setBrand(null);try{await write('config/brand',null);audit('Logo removed','')}catch(e){}$('logoMsg').textContent='Logo hat gaya.'};
 /*ds-shell*/
 function shellInit(){
   const st=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -1988,6 +2012,7 @@ function shellUpdate(){
     const parts=['QMC'];if(a&&view!=='home'&&h)parts.push(h.textContent.trim());if(a)parts.push(a.querySelector('span').textContent.trim());
     $('crumbs').innerHTML=parts.map(x=>`<span>${esc(x)}</span>`).join('');
     document.querySelectorAll('.tb-lang button').forEach(b=>{const o=document.querySelector('.langgrp .langbtn[data-l="'+b.dataset.tl+'"]');b.classList.toggle('on',!!(o&&o.classList.contains('on')))});
+    try{$('logoBox').hidden=!role.admin}catch(e){}
     $('qaWrap').hidden=vw;$('ntWrap').hidden=vw;
     const nm=($('me').textContent||'').trim();$('umName').textContent=nm||'—';$('umIni').textContent=(nm[0]||'?').toUpperCase();$('umRole').textContent=($('roleTag').textContent||'').trim();
     shellNotify();
@@ -2162,6 +2187,7 @@ async function connect(){
   coll('payroll','pr',ds=>{PR={};ds.forEach(x=>{const d=x.data();PR[x.id]={...d,rows:JSON.parse(JSON.stringify(d.rows||{}))}})});
   coll('adv','av',ds=>{AV={};ds.forEach(x=>{AV[x.id]={...x.data(),id:x.id}})});
   db.doc('books/cheques').onSnapshot(s=>{BK.chq=normBK({chq:s.exists?s.data():null}).chq;bump();if(ready)renderView()},()=>{});
+  db.doc('config/brand').onSnapshot(s=>{setBrand(s.exists?s.data():null)},()=>{});
   db.doc('books/recon').onSnapshot(s=>{BK.rec=normBK({rec:s.exists?s.data():null}).rec;bump();if(ready)renderView()},()=>{});
   db.doc('config/budget').onSnapshot(s=>{BK.bud=s.exists?{...s.data()}:{};bump();if(ready)renderView()},()=>{});
   db.collection('audit').where('d','>=',addDays(todayISO(),-60)).onSnapshot(s=>{AU={};s.docs.forEach(x=>{const d=x.data();AU[x.id]={d:x.id,ev:[...(d.ev||[])]}});done('au')},fail);
