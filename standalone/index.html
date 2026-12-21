@@ -227,6 +227,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
 .empty{color:var(--mute)}.neg{color:var(--red)}
 .foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lab{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+.xbar{display:flex;gap:8px;justify-content:flex-end;margin:0 0 8px}.xbar button{min-height:36px;padding:0 14px;font-size:14px}
 </style>
 <div class="wrap pbar" id="pbar" hidden>
   <label for="pFrom">From<input type="date" id="pFrom"></label>
@@ -1717,8 +1718,9 @@ const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 
 /* ---------- PDF ---------- */
 const GREEN=[0,168,98];
-function pdfDoc(title,sub){
-  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});const W=doc.internal.pageSize.getWidth();
+function pdfDoc(title,sub,o={}){
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});const W=doc.internal.pageSize.getWidth();
+  doc._t=title;doc._org=C.org||'Qadir Medical Complex';
   doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',40,44);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);if(C.addr)doc.text(C.addr,40,58);
@@ -1727,14 +1729,27 @@ function pdfDoc(title,sub){
   doc.setDrawColor(200);doc.line(40,70,W-40,70);
   return{doc,W,y:86};
 }
-const tbl=(doc,y,head,body,opt={})=>{doc.autoTable({startY:y,head:[head],body,theme:'grid',styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:GREEN,textColor:255},margin:{left:40,right:40},...opt});return doc.lastAutoTable.finalY+14};
+const PNUM=/^[−-]?\(?[\d,]+(\.\d+)?\)?(\s?(Dr|Cr|%|din))?$/;
+const tbl=(doc,y,head,body,opt={})=>{
+  opt={...opt};const kinds=opt.kinds||[];delete opt.kinds;
+  const cs={};head.forEach((h,c)=>{const vals=body.map(r=>{const v=r[c];return v&&typeof v==='object'?v.content:v}).filter(v=>v!==''&&v!=null);if(c&&vals.length&&vals.filter(v=>PNUM.test(String(v).trim())).length/vals.length>=.6)cs[c]={halign:'right'}});
+  const colStyles={...cs,...(opt.columnStyles||{})};delete opt.columnStyles;
+  doc.autoTable({startY:y,head:[head],body,theme:'grid',styles:{fontSize:9,cellPadding:4,lineColor:[210,215,212],lineWidth:.4},headStyles:{fillColor:GREEN,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[246,250,247]},columnStyles:colStyles,margin:{left:40,right:40,top:doc._run?48:40,bottom:44},
+    didParseCell:d=>{if(d.section==='head'&&colStyles[d.column.index]?.halign==='right')d.cell.styles.halign='right';
+      if(d.section==='body'){const k=kinds[d.row.index];if(k==='grp'){d.cell.styles.fillColor=[225,245,235];d.cell.styles.fontStyle='bold'}else if(k==='tot'){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[236,240,237]}}},
+    ...opt});
+  return doc.lastAutoTable.finalY+14};
 function signs(doc,W,y,labels=['Prepared by','Checked by','Approved by']){
-  if(y>doc.internal.pageSize.getHeight()-80){doc.addPage();y=60}
+  if(y>doc.internal.pageSize.getHeight()-100){doc.addPage();y=60}
   y+=40;const w=(W-80)/labels.length;doc.setFontSize(9);doc.setTextColor(60);
   labels.forEach((l,i)=>{const x=40+i*w;doc.line(x+8,y,x+w-16,y);doc.text(l,x+8,y+12)});
-  doc.setFontSize(7);doc.setTextColor(140);doc.text('Generated '+new Date().toLocaleString('en-GB')+' · QMC accounts',40,doc.internal.pageSize.getHeight()-24);doc.setTextColor(0);
+  doc.setTextColor(0);
 }
 async function savePdf(doc,name){
+  {const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),now=new Date().toLocaleString('en-GB');
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);doc.text('Generated '+now+' · QMC accounts',40,Hh-22);doc.text(`Page ${i} of ${n}`,W-40,Hh-22,{align:'right'});
+      if(i>1&&doc._run){doc.text((doc._org||'')+' · '+(doc._t||''),40,26);doc.setDrawColor(225);doc.line(40,32,W-40,32)}}
+    doc.setTextColor(0)}
   const blob=doc.output('blob');
   const dl=window.claude?await window.claude.use('downloads'):null;
   if(dl){try{await dl.save({filename:name,data:blob});status('PDF saved')}catch(e){status(e?.code==='declined'?'Download cancelled':e?.code==='host_unavailable'?'Is app mein download nahi — browser mein kholein':'Download not available here')}return}
@@ -1870,9 +1885,10 @@ function monthSheet(ym){
 function tableSheet(title,sub,header,rows,widths){
   const X=XLSX,ws={},A=(r,c)=>X.utils.encode_cell({r,c});
   ws[A(0,0)]={t:'s',v:title,s:{font:{bold:true,sz:16}}};ws[A(1,0)]={t:'s',v:sub,s:{font:{italic:true,color:{rgb:'5A6168'}}}};
-  header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true},fill:{fgColor:{rgb:'D9D9D9'}},border:BR,alignment:{horizontal:c?'center':'left',wrapText:true}}});
+  header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'00A862'}},border:BR,alignment:{horizontal:c?'center':'left',vertical:'center',wrapText:true}}});
   rows.forEach((row,i)=>{const r=4+i,kind=row.kind||'';(row.cells||row).forEach((v,c)=>{const s={border:BR};if(kind==='grp'){s.font={bold:true};s.fill={fgColor:{rgb:'EAFAF2'}}}if(kind==='tot'){s.font={bold:true};s.border={...BR,top:{style:'medium',color:{rgb:'000000'}}}}if(typeof v==='number'){s.numFmt=NUM;ws[A(r,c)]={t:'n',v:r2(v),s}}else ws[A(r,c)]={t:'s',v:v??'',s}})});
-  ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:3+Math.max(rows.length,1),c:header.length-1}});ws['!cols']=widths.map(w=>({wch:w}));return ws;
+  const lr=4+Math.max(rows.length,1);ws[A(lr+1,0)]={t:'s',v:'Generated '+new Date().toLocaleString('en-GB')+' · QMC accounts',s:{font:{italic:true,sz:9,color:{rgb:'8A9096'}}}};
+  ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:lr+1,c:header.length-1}});ws['!cols']=widths.map(w=>({wch:w}));ws['!rows']=[{hpt:24},{},{},{hpt:22}];ws['!autofilter']={ref:X.utils.encode_range({s:{r:3,c:0},e:{r:3+Math.max(rows.length,1),c:header.length-1}})};ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:Math.max(header.length-1,1)}},{s:{r:1,c:0},e:{r:1,c:Math.max(header.length-1,1)}}];return ws;
 }
 function accountsBook(){
   const X=XLSX,wb=X.utils.book_new(),per=`${shortDate(P.from)} to ${shortDate(P.to)}`,org=C.org||'QMC';
@@ -2063,7 +2079,7 @@ function bkRecHTML(){
   </div>
   ${has?(diff===0?'<div class="note ok">Reconciled ✓ — statement aur books barabar hain.</div>':`<div class="note">Farq: ${money(Math.abs(diff))} ${diff>0?'(statement ka balance zyada hai)':'(statement ka balance kam hai)'}. Koi entry tick karna reh gayi hai, ya bank charges / markup books mein nahi aaye — wo Payment / Receipt voucher se darj karein.</div>`):'<div class="note info">Statement ka closing balance likhein taake farq nazar aaye.</div>'}
   <div class="foot" style="margin:6px 0 10px"><label class="foot" style="gap:6px"><input type="checkbox" id="rcShowC"${bkShowCleared?' checked':''}> Clear ho chuki entries bhi dikhayen</label>
-    <button type="button" id="rcAll"${dis}>Sab tick</button><button type="button" id="rcNone"${dis}>Sab untick</button><button type="button" id="rcPdf">PDF</button><span class="hint">${ui} uncleared · ${R.rows.length} kul</span></div>
+    <button type="button" id="rcAll"${dis}>Sab tick</button><button type="button" id="rcNone"${dis}>Sab untick</button><button type="button" id="rcPdf">PDF</button><button type="button" id="rcXls">Excel</button><span class="hint">${ui} uncleared · ${R.rows.length} kul</span></div>
   <div class="scroll"><table id="rcT"><thead><tr><th style="width:44px">✓</th><th>Date</th><th class="l">Voucher / detail</th><th>Deposit (Dr)</th><th>Payment (Cr)</th></tr></thead><tbody>${shown.map(r=>`<tr><td><input type="checkbox" data-rc="${esc(r.key)}"${R.cl[r.key]?' checked':''}${dis} aria-label="Cleared"></td><td>${esc(shortDate(r.d))}</td><td class="l">${esc((r.no?r.no+' · ':'')+r.desc)}</td><td>${r.dr?money(r.dr):''}</td><td>${r.cr?money(r.cr):''}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Koi uncleared entry nahi.</td></tr>'}</tbody></table></div></div>`;
 }
 function pdfRecon(){
@@ -2335,6 +2351,7 @@ $('bkBody').addEventListener('click',e=>{
   const t=e.target;
   if(t.id==='rcAll'||t.id==='rcNone'){const to=(BK.rec.stmt[bkAcc]||{}).date||todayISO(),R=reconCalc(bkAcc,to),c=BK.rec.cleared[bkAcc]||(BK.rec.cleared[bkAcc]={});R.rows.forEach(r=>{if(t.id==='rcAll')c[r.key]=1;else delete c[r.key]});saveRec();audit('Bank reconciliation',`${acc(bkAcc).name} · ${t.id==='rcAll'?'sab tick':'sab untick'}`);renderBanking(1);return}
   if(t.id==='rcPdf'){pdfRecon();return}
+  if(t.id==='rcXls'){rcXls();return}
   if(t.id==='cqAdd'){
     const no=$('cqNo').value.trim(),amt=parse($('cqAmt').value),msg=x=>{$('cqMsg').textContent=x};
     if(!no)return msg('Cheque number likhein.');if(!amt||amt<=0)return msg('Amount sahi likhein.');if(!$('cqBank').value)return msg('Bank account chunein.');
@@ -2366,6 +2383,102 @@ document.addEventListener('click',e=>{
   const ve=t.closest('[data-vedit]');if(ve){const j=J[ve.dataset.vedit];if(j){vt=j.vt;vs={id:j.id,no:j.no,date:j.date,a1:j.from||'',a2:j.to||'',party:j.party||'',amt:String((j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0)),chq:j.chq||'',chqDate:j.chqDate||'',narr:j.narr||''};vDraw();window.scrollTo({top:0,behavior:'smooth'})}}
   const vd=t.closest('[data-vdel]');if(vd){const id=vd.dataset.vdel;if(vd.dataset.c){const j=J[id];delete J[id];write('jv/'+id,null);const i=BK.chq.list.findIndex(x=>x.vch===id);if(i>=0){BK.chq.list.splice(i,1);saveChq()}audit('Voucher deleted',`${j?.no} · ${shortDate(j?.date)} · ${j?.narr||''}`);renderAll()}else{vd.dataset.c=1;vd.textContent='Confirm delete';setTimeout(()=>{if(vd.isConnected){delete vd.dataset.c;vd.textContent='Delete'}},4000)}}
 });
+
+/* ===== report export engine: PDF + Excel for every report ===== */
+const rxClean=s=>String(s??'').replace(/\s+/g,' ').trim();
+const RX={
+  ledger:{id:'ledT',t:()=>'Ledger',sub:()=>$('ledSub').textContent,xh:{4:'Balance (+Dr / −Cr)'}},
+  trial:{id:'tbT',t:()=>'Trial balance',sub:()=>$('tbSub').textContent},
+  pnl:{id:'plT',t:()=>'Profit & loss',sub:()=>$('plSub').textContent,head:['Particulars','Amount (Rs)']},
+  bs:{id:'bsT',t:()=>'Balance sheet',sub:()=>$('bsSub').textContent,head:['Particulars','Amount (Rs)']},
+  cf:{id:'cfT',t:()=>'Cash flow',sub:()=>$('cfSub').textContent,head:['Particulars','Amount (Rs)']},
+  cmp:{id:'cmpT',t:()=>$('cmpHead').textContent,sub:()=>'Har head ka har mahine ka total',land:true,nokp:true},
+  search:{id:'sT',t:()=>'Search results',sub:()=>$('sCount').textContent+' · '+perText()},
+  assets:{id:'faT',t:()=>$('faHead').textContent,sub:()=>'Straight-line depreciation'},
+  activity:{id:'acT',t:()=>'Activity log',sub:()=>'Day '+($('acDay').value||'')},
+  jv:{id:'jvList',t:()=>'Journal vouchers',sub:()=>perText()},
+  vch:{id:'vList',t:()=>'Payment & receipt vouchers',sub:()=>perText()},
+  chq:{id:'cqT',t:()=>'Cheque register',sub:()=>'As at '+shortDate(todayISO())}
+};
+const rxNumHead=/(debit|credit|amount|balance|total|cost|value|depreci|accum|rate|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$)/i;
+function rxNum(v,h){
+  const s=String(v).trim();let m=s.match(/^([\d,]+(?:\.\d+)?)\s*(Dr|Cr)$/);
+  if(m)return(m[2]==='Cr'?-1:1)*parseFloat(m[1].replace(/,/g,''));
+  m=s.match(/^([−-]?)([\d,]+(?:\.\d+)?)$/);
+  if(m&&(/[,.]/.test(s)||rxNumHead.test(h||''))&&!/^0\d/.test(m[2]))return(m[1]?-1:1)*parseFloat(m[2].replace(/,/g,''));
+  return v;
+}
+function rxGet(k){
+  const c=RX[k],tb=$(c.id);if(!tb)return null;
+  const ths=[...tb.querySelectorAll('thead th')].map(t=>rxClean(t.textContent));
+  const trs=[...tb.tBodies].flatMap(b=>[...b.rows]).concat(tb.tFoot?[...tb.tFoot.rows]:[]);
+  const width=c.head?c.head.length:(ths.length||Math.max(0,...trs.map(r=>[...r.cells].reduce((s,x)=>s+(x.colSpan||1),0))));
+  const head0=c.head||ths,keep=Array.from({length:width},(_,i)=>!(ths.length&&ths[i]===''));
+  const rows=[];
+  trs.forEach(tr=>{
+    const cells=[];[...tr.cells].forEach(td=>{cells.push(rxClean(td.textContent));for(let s=1;s<(td.colSpan||1);s++)cells.push('')});
+    while(cells.length<width)cells.push('');
+    if(cells.every(x=>x===''))return;
+    const kind=tr.classList.contains('grp')||tr.classList.contains('sub')?'grp':(tr.classList.contains('tot')||tr.parentNode===tb.tFoot?'tot':'');
+    rows.push({kind,cells:cells.slice(0,width).filter((_,i)=>keep[i])});
+  });
+  const head=head0.filter((_,i)=>keep[i]);
+  const view=tb.closest('section'),kp=[];
+  if(!c.nokp)view?.querySelectorAll('.big3>div,.stats>.stat').forEach(d=>{const a=d.querySelector('span'),b=d.querySelector('b');if(a&&b)kp.push([rxClean(a.textContent),rxClean(b.textContent)])});
+  const note=['tbNote','bsNote'].map(i=>view?.querySelector('#'+i)).filter(Boolean).map(e=>rxClean(e.textContent)).filter(Boolean).join(' ');
+  return{key:k,title:c.t(),sub:rxClean(c.sub()),head,rows,kpis:kp.slice(0,5),note,land:!!c.land||head.length>7,xh:c.xh||{}};
+}
+function kpiStrip(doc,y,W,kp){
+  if(!kp.length)return y;const n=kp.length,gap=8,w=(W-80-(n-1)*gap)/n;
+  kp.forEach(([l,v],i)=>{const x=40+i*(w+gap);doc.setFillColor(243,248,245);doc.setDrawColor(215,225,219);doc.roundedRect(x,y,w,40,4,4,'FD');
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(100);doc.text(doc.splitTextToSize(l,w-12)[0],x+8,y+14);
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(String(v),x+8,y+31)});
+  doc.setTextColor(0);doc.setFont('helvetica','normal');return y+54;
+}
+function rxPdf(k){
+  if(!pdfReady())return;const d=rxGet(k);if(!d)return;
+  const{doc,W,y}=pdfDoc(d.title.toUpperCase().slice(0,38),d.sub.length>60?perText():d.sub,{landscape:d.land});
+  doc._run=true;let yy=y;
+  if(d.sub.length>60){doc.setFontSize(9);doc.setTextColor(70);doc.text(doc.splitTextToSize(d.sub,W-80),40,yy);doc.setTextColor(0);yy+=16}
+  yy=kpiStrip(doc,yy,W,d.kpis);
+  const body=d.rows.map(r=>r.cells);
+  const first={};d.head.forEach((h,i)=>{if(i===0)first[i]={halign:'left'}});
+  yy=tbl(doc,yy,d.head,body,{kinds:d.rows.map(r=>r.kind),styles:{fontSize:d.head.length>9?7.5:d.head.length>6?8.5:9.5,cellPadding:d.head.length>9?2.5:4,lineColor:[210,215,212],lineWidth:.4}});
+  if(d.note){doc.setFontSize(9);doc.setTextColor(70);const ln=doc.splitTextToSize(d.note,W-80);doc.text(ln,40,yy);yy+=ln.length*11+6;doc.setTextColor(0)}
+  signs(doc,W,yy);savePdf(doc,`QMC ${d.title.replace(/[^\w ·-]/g,'')} ${P.from} to ${P.to}.pdf`);
+}
+function rxXls(k){
+  if(!xlsReady())return;const d=rxGet(k);if(!d)return;
+  const hd=d.head.map((h,i)=>d.xh[i]||h);
+  const rows=d.rows.map(r=>({kind:r.kind,cells:r.cells.map((v,i)=>i===0&&r.kind==='grp'?v:rxNum(v,hd[i]))}));
+  const widths=hd.map((h,i)=>Math.min(54,Math.max(9,h.length+2,...rows.map(r=>String(r.cells[i]??'').length+2))));
+  const sub=d.sub+(d.kpis.length?'  |  '+d.kpis.map(x=>x[0]+': '+x[1]).join('  ·  '):'');
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tableSheet(d.title,`${C.org||'QMC'} · ${sub}`,hd,rows,widths),d.title.replace(/[\\/?*[\]:]/g,'').slice(0,31)||'Report');
+  saveBook(wb,`QMC ${d.title.replace(/[^\w ·-]/g,'')} ${P.from} to ${P.to}.xlsx`);
+}
+function rcXls(){
+  if(!xlsReady())return;const st=BK.rec.stmt[bkAcc]||{},to=st.date||todayISO(),R=reconCalc(bkAcc,to),a=acc(bkAcc);
+  const rows=[['Balance as per books',R.book],['Less: deposits not yet credited by bank',-R.udr],['Add: payments not yet cleared by bank',R.ucr],{kind:'tot',cells:['Balance as per bank (expected)',R.expect]}];
+  if(st.bal!=null&&st.bal!=='')rows.push(['Balance as per bank statement',+st.bal],{kind:'tot',cells:['Difference',r2((+st.bal)-R.expect)]});
+  const un=R.rows.filter(r=>!R.cl[r.key]);
+  if(un.length){rows.push({kind:'grp',cells:['Uncleared items','']});un.forEach(r=>rows.push([`${shortDate(r.d)} · ${(r.no?r.no+' · ':'')+r.desc}`,r.dr?r.dr:-r.cr]))}
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,tableSheet('Bank reconciliation',`${C.org||'QMC'} · ${a.name} · as at ${shortDate(to)}`,['Particulars','Amount (Rs)'],rows,[62,18]),'Reconciliation');
+  saveBook(wb,`Bank reconciliation ${a.name} ${to}.xlsx`);
+}
+function ensureBars(){
+  for(const k of Object.keys(RX)){
+    const tb=$(RX[k].id);if(!tb)continue;const host=tb.closest('.scroll')||tb;
+    const p=host.previousElementSibling;if(p&&p.classList.contains('xbar')&&p.dataset.xr===k)continue;
+    const b=document.createElement('div');b.className='xbar';b.dataset.xr=k;
+    b.innerHTML='<button type="button" data-xf="xls">Excel</button><button type="button" data-xf="pdf">PDF</button>';
+    host.parentNode.insertBefore(b,host);
+  }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.xbar [data-xf]');if(!b)return;const k=b.parentNode.dataset.xr;try{b.dataset.xf==='pdf'?rxPdf(k):rxXls(k)}catch(err){console.error(err);toast('Report export mein masla aaya')}});
+ensureBars();
+try{new MutationObserver(()=>ensureBars()).observe($('bkBody'),{childList:true})}catch(e){}
 
 function renderHome(){renderHome0();try{renderHomeX()}catch(e){console.error(e)}}
 
