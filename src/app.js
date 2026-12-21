@@ -742,7 +742,7 @@ const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 /* ---------- PDF ---------- */
 const GREEN=[0,168,98];
 function pdfDoc(title,sub,o={}){
-  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});const W=doc.internal.pageSize.getWidth();
+  const{jsPDF}=window.jspdf;const doc=o.doc||new jsPDF({unit:'pt',format:'a4',orientation:o.landscape?'landscape':'portrait'});if(o.doc)doc.addPage('a4',o.landscape?'landscape':'portrait');const W=doc.internal.pageSize.getWidth();
   doc._t=title;doc._org=C.org||'Qadir Medical Complex';
   doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',40,44);
@@ -1458,17 +1458,17 @@ function kpiStrip(doc,y,W,kp){
     doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(String(v),x+8,y+31)});
   doc.setTextColor(0);doc.setFont('helvetica','normal');return y+54;
 }
-function rxPdf(k){
+function rxPdf(k,pk){
   if(!pdfReady())return;const d=rxGet(k);if(!d)return;
-  const{doc,W,y}=pdfDoc(d.title.toUpperCase().slice(0,38),d.sub.length>60?perText():d.sub,{landscape:d.land});
-  doc._run=true;let yy=y;
+  const{doc,W,y}=pdfDoc(d.title.toUpperCase().slice(0,38),d.sub.length>60?perText():d.sub,{landscape:d.land,doc:pk&&pk.doc});
+  if(!pk)doc._run=true;let yy=y;
   if(d.sub.length>60){doc.setFontSize(9);doc.setTextColor(70);doc.text(doc.splitTextToSize(d.sub,W-80),40,yy);doc.setTextColor(0);yy+=16}
   yy=kpiStrip(doc,yy,W,d.kpis);
   const body=d.rows.map(r=>r.cells);
   const first={};d.head.forEach((h,i)=>{if(i===0)first[i]={halign:'left'}});
   yy=tbl(doc,yy,d.head,body,{kinds:d.rows.map(r=>r.kind),styles:{fontSize:d.head.length>9?7.5:d.head.length>6?8.5:9.5,cellPadding:d.head.length>9?2.5:4,lineColor:[210,215,212],lineWidth:.4}});
   if(d.note){doc.setFontSize(9);doc.setTextColor(70);const ln=doc.splitTextToSize(d.note,W-80);doc.text(ln,40,yy);yy+=ln.length*11+6;doc.setTextColor(0)}
-  signs(doc,W,yy);savePdf(doc,`QMC ${d.title.replace(/[^\w ·-]/g,'')} ${P.from} to ${P.to}.pdf`);
+  signs(doc,W,yy);if(pk){pk.doc=doc;return}savePdf(doc,`QMC ${d.title.replace(/[^\w ·-]/g,'')} ${P.from} to ${P.to}.pdf`);
 }
 function rxXls(k){
   if(!xlsReady())return;const d=rxGet(k);if(!d)return;
@@ -1503,13 +1503,82 @@ document.addEventListener('click',e=>{const b=e.target.closest('.xbar [data-xf]'
 ensureBars();
 try{new MutationObserver(()=>ensureBars()).observe($('bkBody'),{childList:true})}catch(e){}
 
+/* ===== Reports centre: all reports in one module ===== */
+let hubAcc='cash';
+const HUB=[
+ {g:'Financial statements',items:[
+  {id:'trial',k:'trial',v:'trial',n:'Trial balance',d:'Sab accounts ke Debit / Credit — barabar hain ya nahi.'},
+  {id:'pnl',k:'pnl',v:'pnl',n:'Profit & loss',d:'Aamdani − kharcha = munafa, chune hue period ka.'},
+  {id:'bs',k:'bs',v:'balance',n:'Balance sheet',d:'Assets, liabilities aur owner ki equity (as at date).'},
+  {id:'cf',k:'cf',v:'reports',n:'Cash flow',d:'Cash, bank aur wallets mein kya aaya, kya gaya.'},
+  {id:'cmp',k:'cmp',v:'reports',n:'Month-wise comparison',d:'Har head ka har mahine ka total, poore saal ka.'},
+  {id:'assets',k:'assets',v:'assets',n:'Fixed assets & depreciation',d:'Asset ki cost, rate aur saal ki depreciation.'}]},
+ {g:'Books',items:[
+  {id:'ledger',k:'ledger',v:'ledger',n:'Ledger (account-wise)',d:'Kisi bhi account ki poori history, running balance ke saath.',sel:1},
+  {id:'an-cash',an:'cash',v:'analysis',n:'Cash / bank book',d:'Cash aur bank ki rozana aamad, kharcha aur balance.'},
+  {id:'an-day',an:'day',v:'analysis',n:'Day book',d:'Har din ki tamam entries ek jagah.'},
+  {id:'an-rp',an:'rp',v:'analysis',n:'Receipts & payments',d:'Kitna mila, kitna diya — head-wise, graphs ke saath.'},
+  {id:'jv',k:'jv',v:'journal',n:'Journal vouchers',d:'Chune hue period ke sab journal vouchers.'},
+  {id:'vch',k:'vch',v:'vouchers',n:'Payment & receipt vouchers',d:'Payment, receipt aur contra vouchers ki list.'}]},
+ {g:'Analysis',items:[
+  {id:'an-ratio',an:'ratio',v:'analysis',n:'Ratios & health',d:'Margin, kharcha %, break-even, cash cover, current ratio.'},
+  {id:'an-budget',an:'budget',v:'analysis',n:'Budget vs actual',d:'Budget ke muqable asal aamdani aur kharcha.'}]},
+ {g:'Banking',items:[
+  {id:'chq',k:'chq',v:'banking',bk:'chq',n:'Cheque register',d:'Issued / received cheques aur unki status.'},
+  {id:'rec',v:'banking',bk:'rec',o:1,n:'Bank reconciliation',d:'Books aur bank statement ka milan (Open karke bank chunein).'}]},
+ {g:'Staff & doctors',items:[
+  {id:'payroll',v:'payroll',o:1,n:'Payroll: salary sheet & slips',d:'Mahine ki salary sheet, slips aur employee statements.'},
+  {id:'doctors',v:'doctors',o:1,n:'Doctor earnings',d:'Har doctor ki kamayi aur statement.'}]},
+ {g:'Control',items:[
+  {id:'activity',k:'activity',v:'activity',n:'Activity log',d:'Kis ne kab kya badla.'},
+  {id:'search',v:'search',o:1,n:'Search',d:'Head, narration, voucher no. ya amount se dhoondein.'}]}
+];
+const HUB_R={trial:()=>renderTrial(),pnl:()=>renderPnl(),bs:()=>renderBs(),cf:()=>renderReports(),cmp:()=>renderReports(),assets:()=>renderAssets(),jv:()=>renderJvList(),vch:()=>renderVouchers(),search:()=>renderSearch()};
+const hubItem=id=>HUB.flatMap(g=>g.items).find(x=>x.id===id);
+function renderRephub(){
+  if(!$('rhBody'))return;
+  const q=($('rhQ').value||'').trim().toLowerCase();$('rhSub').textContent=perText();
+  const card=x=>`<div class="rhc"><b>${esc(x.n)}</b><p>${esc(x.d)}</p>${x.sel?`<select data-rhacc aria-label="Account">${accOptions(hubAcc)}</select>`:''}<div class="foot"><button type="button" data-rh="open" data-id="${x.id}">Open</button>${x.o?'':`<button type="button" data-rh="xls" data-id="${x.id}">Excel</button><button type="button" data-rh="pdf" data-id="${x.id}">PDF</button>`}</div></div>`;
+  const html=HUB.map(g=>{const its=g.items.filter(x=>!q||(x.n+' '+x.d).toLowerCase().includes(q));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
+  $('rhBody').innerHTML=html||'<p class="hint">Koi report nahi mili.</p>';
+  const s=$('rhBody').querySelector('[data-rhacc]');if(s)s.value=hubAcc;
+}
+async function hubPrep(it){
+  if(it.an){anTab=it.an;renderAnalysis(1);return}
+  if(it.k==='ledger'){renderLedger();$('ledAcc').value=hubAcc;renderLedger();return}
+  if(it.k==='chq'){bkTab='chq';cqType='';cqStatus='';renderBanking(1);return}
+  if(it.k==='activity'){await renderActivity();return}
+  HUB_R[it.k]?.();
+}
+async function hubRun(it,fmt){
+  try{await hubPrep(it);
+    if(it.an)return fmt==='xls'?anExcel():anPdf();
+    return fmt==='xls'?rxXls(it.k):rxPdf(it.k);
+  }catch(e){console.error(e);toast('Report export mein masla aaya')}
+}
+function hubOpen(it){
+  if(it.an)anTab=it.an;if(it.bk)bkTab=it.bk;
+  if(location.hash==='#'+it.v)showView();else location.hash=it.v;
+}
+async function hubPack(){
+  if(!pdfReady())return;const pk={doc:null};
+  for(const k of['trial','pnl','bs','cf']){HUB_R[k]();rxPdf(k,pk)}
+  savePdf(pk.doc,`QMC Financial statements ${P.from} to ${P.to}.pdf`);
+}
+$('rhBody').addEventListener('click',e=>{const b=e.target.closest('[data-rh]');if(!b)return;const it=hubItem(b.dataset.id);if(!it)return;
+  if(b.dataset.rh==='open')hubOpen(it);else hubRun(it,b.dataset.rh)});
+$('rhBody').addEventListener('change',e=>{const s=e.target.closest('[data-rhacc]');if(s)hubAcc=s.value});
+$('rhQ').addEventListener('input',renderRephub);
+$('rhAll').onclick=()=>{if(!xlsReady())return;saveBook(accountsBook(),`QMC Accounts ${P.from} to ${P.to}.xlsx`)};
+$('rhPack').onclick=hubPack;
+
 function renderHome(){renderHome0();try{renderHomeX()}catch(e){console.error(e)}}
 
 /* ---------- views ---------- */
-const VIEWS=['home','vouchers','banking','analysis','entry','journal','payroll','doctors','ledger','trial','pnl','balance','reports','search','assets','activity','setup'];
+const VIEWS=['home','rephub','vouchers','banking','analysis','entry','journal','payroll','doctors','ledger','trial','pnl','balance','reports','search','assets','activity','setup'];
 function renderView(){
   if(!month)return;
-  const f={home:renderHome,entry:()=>{fillForm();renderSheet()},journal:renderJvList,vouchers:renderVouchers,banking:renderBanking,analysis:renderAnalysis,payroll:renderPayroll,doctors:renderDoctors,ledger:renderLedger,trial:renderTrial,pnl:renderPnl,balance:renderBs,reports:renderReports,search:renderSearch,assets:renderAssets,activity:renderActivity,setup:()=>{if(!document.activeElement?.closest('#v-setup'))renderSetup()}}[view];
+  const f={home:renderHome,entry:()=>{fillForm();renderSheet()},journal:renderJvList,rephub:renderRephub,vouchers:renderVouchers,banking:renderBanking,analysis:renderAnalysis,payroll:renderPayroll,doctors:renderDoctors,ledger:renderLedger,trial:renderTrial,pnl:renderPnl,balance:renderBs,reports:renderReports,search:renderSearch,assets:renderAssets,activity:renderActivity,setup:()=>{if(!document.activeElement?.closest('#v-setup'))renderSetup()}}[view];
   if(view==='payroll'&&(document.activeElement?.closest('#v-payroll input,#attT')||!$('empDlg').hidden))return;
   if(view==='doctors'&&document.activeElement?.closest('#drList'))return;
   f&&f();
@@ -1519,7 +1588,7 @@ function showView(){
   const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'home';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
   document.querySelectorAll('nav a, .bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('pbar').hidden=!['journal','vouchers','analysis','doctors','ledger','trial','pnl','balance','reports','search','assets'].includes(view);
+  $('pbar').hidden=!['rephub','journal','vouchers','analysis','doctors','ledger','trial','pnl','balance','reports','search','assets'].includes(view);
   if(view==='journal'){if(!jv)jvNew();else drawJv()}
   if(view==='setup')renderSetup();
   if(view==='vouchers'){vs?vDraw():vNew()}
@@ -1875,7 +1944,7 @@ document.addEventListener('click',e=>{const q=e.target.closest('[data-qa]');if(!
   if(a==='find')cmdOpen()});
 const CMD_ICO={view:'M5 12h14M13 6l6 6-6 6',head:'M12 5v14M5 12h14',acc:'M4 5h16M4 10h16M4 15h10',doc:'M9 3v5a3 3 0 0 0 6 0V3',date:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',act:'M13 2L4 14h7l-1 8 9-12h-7z'};
 const svgI=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const CMD_VIEWS=[['home','Dashboard'],['vouchers','Payment & receipt voucher'],['banking','Banking: reconciliation & cheques'],['analysis','Books & analysis: cash book, day book, ratios, budget'],['entry','Daily entry'],['journal','Journal voucher'],['payroll','Payroll'],['doctors','Doctors'],['ledger','Ledger'],['trial','Trial balance'],['pnl','Profit & loss'],['balance','Balance sheet'],['reports','Cash flow & comparison'],['search','Search transactions'],['assets','Fixed assets'],['activity','Activity log'],['setup','Setup']];
+const CMD_VIEWS=[['home','Dashboard'],['rephub','Reports centre: sab reports'],['vouchers','Payment & receipt voucher'],['banking','Banking: reconciliation & cheques'],['analysis','Books & analysis: cash book, day book, ratios, budget'],['entry','Daily entry'],['journal','Journal voucher'],['payroll','Payroll'],['doctors','Doctors'],['ledger','Ledger'],['trial','Trial balance'],['pnl','Profit & loss'],['balance','Balance sheet'],['reports','Cash flow & comparison'],['search','Search transactions'],['assets','Fixed assets'],['activity','Activity log'],['setup','Setup']];
 function cmdDate(q){
   const t=todayISO();q=q.trim().toLowerCase();
   if(/^(today|aaj)$/.test(q))return t;if(/^(yesterday|kal)$/.test(q))return addDays(t,-1);
