@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QMC accounts</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2300a862%22/%3E%3Cpath d=%22M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z%22 fill=%22white%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ee);--mute:light-dark(#5a6168,#9db3a8);--line:light-dark(#dfe5e2,#1f3329);--mist:light-dark(#eafaf2,#0d2018);--g:#00a862;--gd:light-dark(#007a47,#3fd894);--red:light-dark(#c0261d,#ff7a6e);--card:light-dark(#fff,#0b1a13);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--warn:light-dark(#8a5a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button:disabled,input:disabled,select:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--g);outline-offset:1px}
+input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px}
+.primary{background:var(--g);border-color:var(--g);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+.hint{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="locked">
+<style>
+#gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--g)}
+#gate .shell{width:min(860px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);background:var(--card);color:var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 30px 80px #0005}
+#gate .side{background:#0b3d2a;color:#eafaf2;padding:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+#gate .side h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05}
+#gate .side p{margin:8px 0 0;opacity:.85}
+#gate .side ul{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:8px}
+#gate .side li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--g);margin-right:10px}
+#gate .main{padding:32px}
+#gate h2{margin:0 0 4px;font-size:26px}
+#gate .sub{margin:0 0 18px;color:var(--mute);font-size:14px}
+#gate label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;margin-bottom:12px}
+#gate input:not([type=checkbox]){width:100%}
+.pw{position:relative;display:flex}.pw input{padding-right:64px}
+.pw button{position:absolute;right:4px;top:4px;bottom:4px;min-height:0;padding:0 10px;font-size:13px;border:0;background:var(--mist);color:var(--gd)}
+.caps{font-size:12px;color:var(--warn);font-weight:600;min-height:1em}
+.meter{display:block;height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;width:0;transition:width .2s}
+.rules{list-style:none;margin:6px 0 0;padding:0;font-size:12px;font-weight:400;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;color:var(--mute)}
+.rules li::before{content:"○ "}.rules li.ok{color:var(--gd)}.rules li.ok::before{content:"✓ "}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin:4px 0 12px}
+.row2 label{display:flex;gap:6px;align-items:center}
+.row2 input{width:18px;height:18px;min-height:0}
+#gate .err{color:var(--red);font-size:14px;min-height:1.4em;margin:2px 0 10px}
+#gate .alt{background:none;border:0;color:var(--gd);padding:0;min-height:auto;margin-top:14px;font-weight:600}
+@media(max-width:720px){#gate .shell{grid-template-columns:1fr}#gate .side{padding:24px}#gate .side ul{display:none}}
+body.locked>header,body.locked>section,body.locked>nav,body.locked>div:not(#gate){display:none!important}
+#idle{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:16px}
+#idle .mbox{text-align:center}#idle b.num{font-size:44px;display:block;margin:6px 0 12px}
+</style>
+<div id="gate">
+  <div class="shell">
+    <div class="side">
+      <div><h1>QMC accounts</h1><p>Qadir Medical Complex · hospital accounts</p></div>
+      <ul><li>Har user ka apna username aur password</li><li>Bar bar galat password par account lock</li><li>15 minute kaam na hone par khud logout</li><li>Har login ka record</li></ul>
+      <p class="hint" style="color:#eafaf2aa">Mehfooz connection · Convex database</p>
+    </div>
+    <div class="main">
+      <h2 id="gateTitle">Sign in</h2>
+      <p class="sub" id="gateSub">Apna username aur password likhein.</p>
+      <div id="gateLoading" class="hint">Connecting…</div>
+      <form id="gateForm" hidden autocomplete="on" novalidate>
+        <label class="f" for="gUser">Username<input id="gUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="f" for="gPass">Password
+          <span class="pw"><input id="gPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="gShow" aria-label="Show password">Show</button></span>
+          <span class="caps" id="gCaps"></span>
+          <span id="gStrength" hidden><span class="meter"><i id="gMeter"></i></span><ul class="rules" id="gRules"></ul></span>
+        </label>
+        <label class="f" for="gPass2" id="gConfirmWrap" hidden>Confirm password<input id="gPass2" type="password" autocomplete="new-password"></label>
+        <div class="row2"><label><input type="checkbox" id="gRemember"> Username yaad rakhein</label><span class="hint" id="gTries"></span></div>
+        <div class="err" id="gErr" role="alert"></div>
+        <button class="primary" type="submit" id="gBtn" style="width:100%;min-height:50px;font-size:17px">Sign in</button>
+        <button class="alt" type="button" id="gToggle">Naya account banayein</button>
+      </form>
+      <div id="gatePending" hidden>
+        <p>Aap ka account <b id="gpName"></b> ban gaya hai. Owner ya admin aap ko role dega, us ke baad app khud khul jayegi.</p>
+        <button type="button" id="gpOut">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="idle" hidden role="alertdialog" aria-modal="true" aria-labelledby="idleT">
+  <div class="mbox" style="width:min(360px,100%);background:var(--card);border-radius:18px;padding:24px">
+    <h3 id="idleT" style="margin:0">Kaafi der se koi kaam nahi hua</h3>
+    <b class="num" id="idleN">60</b>
+    <p class="hint" style="margin-top:0">seconds mein aap khud sign out ho jayenge.</p>
+    <button class="primary" id="idleStay" style="width:100%">Signed in rahein</button>
+  </div>
+</div>
+
+<style>
+header{background:var(--bg);z-index:6;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 16px 10px}
+.brand i{flex:none;width:36px;height:36px;border-radius:10px;background:var(--g);display:grid;place-items:center;color:#fff;font:700 20px "Space Grotesk",sans-serif;font-style:normal}
+.brand h1{margin:0;font-size:20px;line-height:1.1;font-weight:600}
+.brand small{display:block;font:400 12px Inter,sans-serif;color:var(--mute)}
+.cmdb{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;width:calc(100% - 32px);margin:4px 16px 8px;justify-content:space-between;color:var(--mute);font-weight:500;background:var(--mist);border-color:transparent;min-height:42px}
+.cmdb kbd,.kb{white-space:nowrap;font:600 11px Inter,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--card);color:var(--mute)}
+header nav{display:flex;flex-direction:column;gap:2px;padding:0 10px 12px}
+header nav .ng{margin:14px 8px 4px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+header nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;min-height:40px}
+header nav a svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+header nav a:hover{background:var(--mist)}
+header nav a[aria-current=page]{background:var(--g);color:#fff}
+header nav a[aria-current=page] svg{opacity:1}
+.sfoot{border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:6px;position:sticky;bottom:0;background:var(--bg);z-index:2}
+.who{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.who b{color:var(--ink);font-weight:600}
+.role{padding:2px 8px;border-radius:99px;background:var(--mist);color:var(--gd);font-weight:600}
+.fsz{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.fsz button{min-height:32px;padding:0 10px;font-size:13px}
+.lgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:40px;border:1px solid var(--red);color:var(--red);background:transparent;font-weight:700}
+.lgo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lgo:hover,.lgo:focus-visible{background:var(--red);color:#fff}
+.lgo-m{width:auto;min-height:40px;padding:0 12px}
+@media(max-width:420px){.lgo-m span{display:none}.lgo-m{padding:0 10px}}
+.mbar{display:none}
+@media(min-width:1000px){
+  body:not(.locked){display:grid;grid-template-columns:252px minmax(0,1fr);align-items:start}
+  body:not(.locked)>*{grid-column:2}
+  body:not(.locked)>header{grid-column:1;grid-row:1/span 40;position:sticky;top:0;height:100vh;overflow-y:auto;border-bottom:0;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  header nav{flex:1}
+  html{scroll-padding-top:16px}
+  .bnav{display:none!important}
+}
+@media(max-width:999px){
+  header{position:sticky;top:0}
+  .mbar{display:flex;align-items:center;gap:8px;padding:8px 12px}
+  .mbar .brand{padding:0;flex:1}
+  .mbar button{min-height:40px;padding:0 12px}
+  header .side{display:none;position:fixed;inset:0 25% 0 0;max-width:320px;background:var(--bg);overflow-y:auto;box-shadow:0 0 0 100vmax #0007;z-index:30}
+  header.open .side{display:block}
+  .side .brand{display:flex}
+  body{padding-bottom:68px}
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bnav a,.bnav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);text-decoration:none;border:0;background:none;min-height:52px;padding:4px;justify-content:center}
+  .bnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .bnav a[aria-current=page]{color:var(--gd)}
+}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.qa button{display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;padding:0 16px;font-size:16px;border-radius:14px}
+.qa button svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--gd);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.qa button span small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+@media(max-width:760px){.qa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cmd{position:fixed;inset:0;background:#0007;z-index:40;display:flex;justify-content:center;align-items:flex-start;padding:10vh 16px 16px}
+#cmd .cbx{width:min(620px,100%);background:var(--card);border-radius:16px;box-shadow:0 30px 80px #0006;overflow:hidden}
+#cmdQ{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:58px;font-size:18px;padding:0 18px;background:var(--card)}
+#cmdQ:focus-visible{outline:none}
+#cmdL{list-style:none;margin:0;padding:6px;max-height:min(420px,60vh);overflow:auto}
+#cmdL li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer}
+#cmdL li svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+#cmdL li small{color:var(--mute);font-size:12px}
+#cmdL li[aria-selected=true]{background:var(--g);color:#fff}
+#cmdL li[aria-selected=true] small{color:#fff}
+#cmdL .gh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;padding:8px 12px 2px;cursor:default}
+#cmd .chint{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:grid;gap:8px;justify-items:end;pointer-events:none}
+#toasts div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px #0004;max-width:min(420px,90vw);animation:tin .2s ease-out}
+#toasts div.bad{background:var(--red);color:#fff}
+#toasts div.good{background:var(--gd);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:999px){#toasts{bottom:84px;left:16px;right:16px;justify-items:center}}
+</style>
+<header id="hdr">
+  <div class="mbar">
+    <button type="button" id="menuBtn" aria-label="Open menu" aria-expanded="false">☰</button>
+    <div class="brand"><i>Q</i><div><h1>QMC accounts</h1></div></div>
+    <button type="button" class="kb" data-cmd aria-label="Search or jump">Search</button>
+    <button type="button" class="lgo lgo-m" data-logout aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></svg><span>Sign out</span></button>
+  </div>
+  <div class="side" id="side">
+    <div class="brand"><i>Q</i><div><h1>QMC accounts</h1><small>Qadir Medical Complex</small></div></div>
+    <button type="button" class="cmdb" data-cmd><span>Dhoondein ya jayein…</span><kbd>Ctrl K</kbd></button>
+    <nav aria-label="Sections">
+    <p class="ng">Rozana ka kaam</p><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Dashboard</span></a><a href="#entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Daily entry</span></a><a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5"/></svg><span>Journal voucher</span></a><a href="#payroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M12 3v4"/></svg><span>Payroll</span></a><a href="#doctors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5a3 3 0 0 0 6 0V3M12 11v4a4 4 0 0 0 8 0v-2M20 11a1.5 1.5 0 1 0 0 3"/></svg><span>Doctors</span></a>
+    <p class="ng">Reports</p><a href="#ledger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg><span>Ledger</span></a><a href="#trial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M3 13l2-6 2 6a2 2 0 0 1-4 0zM17 13l2-6 2 6a2 2 0 0 1-4 0z"/></svg><span>Trial balance</span></a><a href="#pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Profit &amp; loss</span></a><a href="#balance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h7v9h-7zM13 15h7v5h-7z"/></svg><span>Balance sheet</span></a><a href="#reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-7M20 20v-4"/></svg><span>Cash flow &amp; comparison</span></a><a href="#search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg><span>Search</span></a>
+    <p class="ng">Admin</p><a href="#assets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>Fixed assets</span></a><a href="#activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/></svg><span>Activity log</span></a><a href="#setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4"/></svg><span>Setup</span></a>
+    </nav>
+    <div class="sfoot">
+      <div class="who"><span id="me"></span><span class="role" id="roleTag">…</span></div>
+      <span id="status" class="hint" aria-live="polite">Loading…</span>
+      <button type="button" class="lgo" id="signOutBtn" data-logout title="Data safety: kaam khatam hone par logout karein"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></svg><span>Sign out</span></button>
+      <div class="fsz"><span>Text size</span><button type="button" id="fszDn" aria-label="Smaller text">A−</button><button type="button" id="fszUp" aria-label="Larger text">A+</button></div>
+    </div>
+  </div>
+</header>
+<nav class="bnav" aria-label="Quick">
+  <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a><a href="#entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Entry</a><a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5"/></svg>Voucher</a><a href="#search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg>Search</a><button type="button" id="moreBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>More</button>
+</nav>
+<div id="cmd" hidden role="dialog" aria-modal="true" aria-label="Search or jump">
+  <div class="cbx">
+    <input id="cmdQ" placeholder="Page, head, account, doctor ya date (e.g. 12/12) likhein…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="cmdL">
+    <ul id="cmdL" role="listbox"></ul>
+    <div class="chint"><span>↑↓ chunein</span><span>Enter kholein</span><span>Esc band</span></div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<style>
+.pbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;padding-block:14px;border-bottom:1px solid var(--line)}
+.pbar label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+.pbar .sp{flex:1}
+.view{padding-bottom:56px}
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px;margin:24px 0 12px}
+.vh h2{margin:0;font-size:clamp(26px,3.4vw,38px);line-height:1.05;font-weight:600}
+.vh p{margin:4px 0 0;color:var(--mute)}
+.note{border-left:4px solid var(--red);background:var(--mist);padding:10px 14px;margin:12px 0;border-radius:0 10px 10px 0}
+.note.ok{border-left-color:var(--g)}.note.info{border-left-color:var(--s1)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600;background:var(--mist)}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+td.l{white-space:normal}
+tbody tr:hover{background:var(--mist)}
+tfoot td,tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.grp td{font-weight:700;background:var(--mist);text-align:left}
+tr.sub td{font-weight:600}
+td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
+.empty{color:var(--mute)}.neg{color:var(--red)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lab{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+</style>
+<div class="wrap pbar" id="pbar" hidden>
+  <label for="pFrom">From<input type="date" id="pFrom"></label>
+  <label for="pTo">To / as at<input type="date" id="pTo"></label>
+  <button type="button" data-per="today">Today</button>
+  <button type="button" data-per="month">This month</button>
+  <button type="button" data-per="ytd">This year</button>
+  <button type="button" data-per="last">Last year</button>
+  <span class="sp"></span>
+  <button type="button" class="primary" id="xlsAcc">Accounts Excel</button>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<style>
+#v-home{background:var(--mist)}
+.dash{padding-block:22px 10px}
+.dhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:6px}
+.dhead p{margin:0;color:var(--gd);font-weight:600;font-size:14px}
+.dhead h2{margin:2px 0 0;font-size:clamp(26px,3.4vw,38px);line-height:1.05}
+.dhead .hint{font-size:14px}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+@media(max-width:1100px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.kgrid{grid-template-columns:1fr}}
+.kc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;position:relative;overflow:hidden}
+.kc .ki{grid-row:1/3;grid-column:2;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--mist)}
+.kc .ki svg{width:20px;height:20px;fill:none;stroke:var(--gd);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kc span.l{font-size:13px;color:var(--mute);font-weight:500}
+.kc b.v{font:600 clamp(22px,2.4vw,30px)/1.15 "Space Grotesk",sans-serif;letter-spacing:-.01em}
+.kc .d{grid-column:1/-1;font-size:12.5px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;min-height:18px}
+.up{color:var(--gd);font-weight:600}.dn{color:var(--red);font-weight:600}
+.kc svg.sp{grid-column:1/-1;width:100%;height:38px;margin-top:4px;display:block}
+.kc.hl{background:var(--g);border-color:var(--g);color:#fff}
+.kc.hl span.l,.kc.hl .d{color:#ffffffd9}.kc.hl .ki{background:#ffffff26}.kc.hl .ki svg{stroke:#fff}
+.kc.hl .up,.kc.hl .dn{color:#fff}
+.dg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.dg.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:1000px){.dg,.dg.even{grid-template-columns:1fr}}
+.card2{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card2 h3{margin:0;font-size:18px}
+.card2 .ch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin-bottom:8px}
+.card2 .ch p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend i.ln{height:3px;border-radius:2px;vertical-align:3px;width:14px}
+.chart{width:100%;position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font:12px Inter,sans-serif;fill:var(--mute)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.hz .xh{opacity:0;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
+.hz:hover .xh{opacity:.5}
+.hz rect{fill:transparent}
+.split{display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px;margin:10px 0 8px}
+.split i{display:block;height:100%}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:14px;align-items:center}
+.kv b{font-family:"Space Grotesk",sans-serif;font-weight:600}
+.kv .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.hb{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.hb .bar{height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.hb b{font-family:"Space Grotesk",sans-serif;font-weight:600}
+.hb small{color:var(--mute);font-size:12px;margin-left:4px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:7px 10px;border-radius:8px;z-index:20;white-space:pre-line;max-width:280px;line-height:1.4}
+#recent td{padding:7px 8px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.qa button{display:flex;align-items:center;gap:12px;min-height:60px;text-align:left;padding:0 16px;font-size:15px;border-radius:14px;background:var(--card)}
+.qa button:hover{border-color:var(--g)}
+.qa button svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--gd);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.qa button span small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+@media(max-width:760px){.qa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="view" id="v-home" hidden>
+  <div class="wrap dash">
+    <div class="dhead"><div><p id="dHello">Assalam-o-Alaikum</p><h2 id="dTitle">Dashboard</h2></div><span class="hint" id="dSync"></span></div>
+    <div class="qa">
+      <button type="button" data-qa="entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nayi entry<small>Aaj ki income / expense</small></span></button>
+      <button type="button" data-qa="jv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5"/></svg><span>Journal voucher<small>Bank, loan, asset</small></span></button>
+      <button type="button" data-qa="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7a7 7 0 0 1 14 0v4M4 11h16v10H4z"/></svg><span>Aaj ka din band<small>Cash ginti &amp; lock</small></span></button>
+      <button type="button" data-qa="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg><span>Dhoondein<small>Ctrl K</small></span></button>
+    </div>
+    <div id="dAlerts"></div>
+    <div class="kgrid" id="kpis"></div>
+    <div class="dg">
+      <div class="card2"><div class="ch"><div><h3>Aamdani vs kharcha — 12 mahine</h3><p>Har mahine ki kul aamdani, kharcha aur munafa</p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Aamdani</span><span><i style="background:var(--s2)"></i>Kharcha</span><span><i class="ln" style="background:var(--ink)"></i>Munafa</span></div></div>
+        <div class="chart" id="cMonths"></div>
+        <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Table dekhein</summary><div class="scroll"><table id="mtab"></table></div></details>
+      </div>
+      <div class="card2"><div class="ch"><div><h3>Paisa kahan hai</h3><p id="cashSub">Aaj tak</p></div></div>
+        <div id="cashPos"></div>
+        <div class="ch" style="margin-top:18px"><div><h3 style="font-size:16px">Cash vs online aamdani</h3><p id="splitSub">Is mahine</p></div></div>
+        <div id="splitBox"></div>
+      </div>
+    </div>
+    <div class="dg even">
+      <div class="card2"><div class="ch"><div><h3>Rozana aamdani — 30 din</h3><p>Har din ki aamdani aur 7 din ki ausat</p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Aamdani</span><span><i class="ln" style="background:var(--s2)"></i>7 din ausat</span></div></div>
+        <div class="chart" id="cDays"></div>
+      </div>
+      <div class="card2"><div class="ch"><div><h3>Kharcha kahan gaya</h3><p id="teSub">Is mahine</p></div></div><div id="topE"></div></div>
+    </div>
+    <div class="dg even">
+      <div class="card2"><div class="ch"><div><h3>Sab se bari aamdani</h3><p id="tiSub">Is mahine</p></div></div><div id="topI"></div></div>
+      <div class="card2"><div class="ch"><div><h3>Doctor earnings</h3><p id="tdSub">Is mahine</p></div></div><div id="topD"></div></div>
+    </div>
+    <div class="card2" style="margin-top:16px;margin-bottom:24px"><div class="ch"><div><h3>Haal hi ki entries</h3><p>Books mein aakhri 10 kaam</p></div><a href="#search" class="hint">Sab dekhein →</a></div>
+      <div class="scroll"><table id="recent"><tbody></tbody></table></div></div>
+  </div>
+</section>
+
+<!-- ============ DAILY ENTRY ============ -->
+<style>
+.band{background:var(--g);color:#fff}
+.band .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,3fr);gap:16px 28px;padding-block:18px;align-items:center}
+.daypick{display:flex;gap:6px;align-items:center}
+.daypick input{flex:1;border-color:#ffffff66;background:#ffffff1a;color:#fff;color-scheme:dark}
+.daypick button{background:#ffffff1a;border-color:#ffffff66;color:#fff;padding:0 12px}
+#dayname{font-size:14px;opacity:.9;margin:6px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.kpis div{border-left:1px solid #ffffff55;padding-left:12px}
+.kpis span{display:block;font-size:13px;opacity:.9}
+.kpis b{font-family:"Space Grotesk",sans-serif;font-size:clamp(20px,2.6vw,30px);font-weight:600;line-height:1.1}
+.kpis .big b{font-size:clamp(24px,3.2vw,38px)}
+.kpis i{display:block;font-style:normal;font-size:12px;opacity:.85}
+@media(max-width:1300px){.band .wrap{grid-template-columns:1fr}}
+@media(max-width:860px){.band .wrap{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .big{grid-column:1/-1}}
+.lockbar{background:var(--mist);border-bottom:1px solid var(--line)}
+.lockbar .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-block:10px}
+.lov{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.4fr) auto;gap:12px;align-items:end;padding:20px;margin-top:20px;border:2px solid var(--ink);border-radius:16px;background:var(--card)}
+.lov>label,.lov>.combo{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.lov input{width:100%;font-size:18px;min-height:52px}
+#amt{text-align:right;font-family:"Space Grotesk",sans-serif;font-size:22px}
+.bad{border-color:var(--red)!important}
+.lov>button{min-height:52px;padding:0 28px;font-size:17px}
+@media(max-width:640px){.lov{grid-template-columns:1fr}}
+.amtw{display:flex;gap:6px}.amtw input{flex:1}.amtw button{min-height:52px;padding:0 14px;background:var(--mist);border-color:var(--g);color:var(--gd)}
+.combo{position:relative}
+.drp{margin-top:12px;border:2px solid var(--g);border-radius:16px;padding:16px;background:var(--mist)}
+.drh{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
+.drh b{font:600 18px "Space Grotesk",sans-serif}
+.drg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}
+.drg label{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:14px}
+.drg input{min-height:40px;text-align:right;font-family:"Space Grotesk",sans-serif;font-size:17px}
+.drs{display:block;font-size:12px;color:var(--mute)}
+.combo ul{position:absolute;top:100%;left:0;right:0;z-index:8;list-style:none;margin:4px 0 0;padding:4px;max-height:340px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0003;font-weight:400}
+.combo li{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:15px}
+.combo li[aria-selected=true]{background:var(--g);color:#fff}
+.combo li[aria-selected=true] small{color:#fff}
+.combo li small{color:var(--mute);font-size:12px}
+.combo li[aria-selected=true] .kind{background:#fff;color:#0b0b10}
+.combo li code{font:600 13px "Space Grotesk",sans-serif;opacity:.7}
+.combo li.gh{display:block;font-size:12px;font-weight:600;color:var(--mute);cursor:default;padding:6px 10px 2px}
+.kind{font-size:11px;padding:1px 6px;border-radius:99px;font-weight:600}
+.kind.i{background:color-mix(in srgb,var(--s1) 18%,transparent);color:var(--s1)}
+.kind.e{background:color-mix(in srgb,var(--s2) 20%,transparent);color:var(--s2)}
+#headInfo{margin:8px 4px 0;min-height:1.5em}
+.keysHelp{font-size:12px;color:var(--mute);margin:2px 4px 0}
+.keysHelp kbd{font:600 11px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px;background:var(--card)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-block:20px}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:4px}
+.hd h2{margin:0;font-size:26px;line-height:1.05;font-weight:600}
+.hd .tot{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:600}
+.lst{list-style:none;margin:0;padding:0}
+.lst li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.lst b{font-family:"Space Grotesk",sans-serif;font-size:18px;font-weight:600;text-align:right}
+.tag{font-style:normal;font-size:11px;padding:1px 6px;border-radius:99px;background:#2e6f8e;color:#fff;margin-left:6px;white-space:nowrap}
+.lst button{min-height:34px;padding:0 9px;font-weight:500;font-size:13px}
+.lst .none{display:block;color:var(--mute);border:0}
+.msh{display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:space-between;margin:36px 0 8px}
+.msh h2{margin:0;font-size:26px}
+</style>
+<section class="view" id="v-entry" hidden>
+  <div class="band"><div class="wrap">
+    <div>
+      <div class="daypick"><button id="prevDay" aria-label="Previous day">‹</button><input type="date" id="date"><button id="nextDay" aria-label="Next day">›</button></div>
+      <p id="dayname"></p>
+    </div>
+    <div class="kpis">
+      <div><span>Cash in hand (opening)</span><b class="num" id="k-cih">0</b></div>
+      <div><span>Cash income</span><b class="num" id="k-ci">0</b></div>
+      <div><span>Online income</span><b class="num" id="k-oi">0</b></div>
+      <div><span>Expenses (total)</span><b class="num" id="k-ex">0</b></div>
+      <div class="big"><span>Closing cash in hand</span><b class="num" id="k-cl">0</b><i id="k-bank"></i></div>
+    </div>
+  </div></div>
+  <div class="lockbar"><div class="wrap">
+    <span id="lockText">Day open</span>
+    <div class="foot"><button id="dayVoucher">Day voucher PDF</button><button class="primary" id="closeBtn">Close day</button></div>
+  </div></div>
+  <div class="wrap">
+    <form class="lov" id="ef" autocomplete="off">
+      <div class="combo"><label for="headQ">Head (number ya naam likhein)</label>
+        <input id="headQ" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="headLb" placeholder="e.g. 8 ya lab" autocomplete="off">
+        <ul id="headLb" role="listbox" hidden></ul></div>
+      <label for="amt">Amount (Rs)<span class="amtw"><input type="text" inputmode="decimal" id="amt" placeholder="0"><button type="button" id="calcBtn" aria-label="Open calculator">Calc</button></span></label>
+      <button class="primary" id="addBtn" type="submit">Add</button>
+    </form>
+    <div class="drp" id="drPanel" hidden>
+      <div class="drh"><b id="drPTitle">Doctor-wise detail</b><span class="hint">Har doctor ka amount likhein, Enter se agla. Total khud amount mein jata hai.</span></div>
+      <div class="drg" id="drRows"></div>
+      <div class="drh" style="margin-top:10px"><span>Total: <b class="num" id="drTot">0</b></span><button type="button" class="primary" id="drSave">Save</button></div>
+    </div>
+    <p class="hint" id="headInfo">Head ka number ya naam likhein, ↑↓ se chunein, Enter; phir amount, Enter.</p>
+    <p class="keysHelp"><kbd>/</kbd> head search · <kbd>F9</kbd> calculator · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> pichla/agla din · <kbd>Esc</kbd> band</p>
+  </div>
+  <div class="wrap cols">
+    <div><div class="hd"><h2 style="color:var(--gd)">Income</h2><span class="tot num" id="incTot">0</span></div><ul class="lst" id="incList"></ul></div>
+    <div><div class="hd"><h2 style="color:var(--red)">Expenses</h2><span class="tot num" id="expTot">0</span></div><ul class="lst" id="expList"></ul></div>
+  </div>
+  <div class="wrap foot">
+    <button id="nextDayBtn">Next day ›</button>
+    <button id="clearDay">Clear this day</button>
+    <span class="hint">Har entry khud ledger mein post hoti hai. Band (closed) din mein entry nahi badal sakti.</span>
+  </div>
+  <div class="wrap">
+    <div class="msh">
+      <h2 id="sheetTitle">Month sheet</h2>
+      <div class="foot">
+        <label class="lab" for="month">Month<input type="month" id="month"></label>
+        <button class="primary" id="xlsMonth">Monthly closing Excel</button>
+        <button id="xlsAll">All months</button>
+      </div>
+    </div>
+    <div class="scroll"><table id="sheet">
+      <thead><tr><th>Date</th><th>Cash in hand</th><th>Cash income</th><th>Online income</th><th>Total income</th><th>Expenses</th><th>Closing cash</th><th>Status</th></tr></thead>
+      <tbody></tbody><tfoot></tfoot></table></div>
+  </div>
+</section>
+
+<!-- ============ MODALS ============ -->
+<style>
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
+.mbox{width:min(400px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--card);border-radius:18px;padding:16px;box-shadow:0 20px 60px #0006}
+.mtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.mtop b{font:600 20px "Space Grotesk",sans-serif}.mtop button{min-height:40px;padding:0 12px}
+#tape{list-style:none;margin:0 0 8px;padding:0;max-height:180px;overflow:auto;font-family:"Space Grotesk",sans-serif}
+#tape li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:17px}
+#tape li.neg{color:var(--red)}#tape button{min-height:30px;padding:0 8px;font-size:12px}
+#tape .none{color:var(--mute);font-size:14px;border:0}
+.cdisp{background:var(--mist);border-radius:12px;padding:10px 14px;text-align:right;margin-bottom:10px}
+#cEntry{display:block;font:600 30px "Space Grotesk",sans-serif;overflow-wrap:anywhere}
+.cdisp small{font-size:15px;color:var(--mute)}.cdisp small b{color:var(--ink);font:600 20px "Space Grotesk",sans-serif}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.keys button{min-height:54px;font:600 22px "Space Grotesk",sans-serif;padding:0}
+.keys .op{background:var(--mist);color:var(--gd);border-color:var(--g)}
+.wide{width:100%;min-height:54px;font-size:17px}
+.den{display:grid;grid-template-columns:5em 1fr 7em;gap:6px 10px;align-items:center;margin-bottom:10px}
+.den input{min-height:40px;text-align:right;width:100%}
+.den b{text-align:right;font-family:"Space Grotesk",sans-serif}
+.cl3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;text-align:center}
+.cl3 div{background:var(--mist);border-radius:10px;padding:8px}
+.cl3 span{display:block;font-size:12px;color:var(--mute)}.cl3 b{font:600 18px "Space Grotesk",sans-serif}
+</style>
+<div class="modal" id="calc" hidden role="dialog" aria-modal="true" aria-label="Calculator">
+  <div class="mbox">
+    <div class="mtop"><b>Calculator</b><button type="button" id="cClose" aria-label="Close calculator">✕</button></div>
+    <ol id="tape"></ol>
+    <div class="cdisp"><span id="cEntry">0</span><small>Total: <b id="cTotal">0</b></small></div>
+    <div class="keys">
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" class="op" aria-label="Backspace">⌫</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="-" class="op">−</button>
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="+" class="op">+</button>
+      <button type="button" data-k="C" class="op">C</button><button type="button" data-k="0">0</button><button type="button" data-k="00">00</button><button type="button" data-k=".">.</button>
+    </div>
+    <button type="button" class="primary wide" id="cUse">Total amount mein daalein</button>
+    <p class="hint" style="margin:8px 0 0">Har value ke baad + (ya Enter). Aakhir mein khali Enter = total amount mein.</p>
+  </div>
+</div>
+<div class="modal" id="closeDlg" hidden role="dialog" aria-modal="true" aria-label="Close day">
+  <div class="mbox" style="width:min(460px,100%)">
+    <div class="mtop"><b id="cdTitle">Close day</b><button type="button" id="cdX" aria-label="Close">✕</button></div>
+    <p class="hint" style="margin-top:0">Galle mein maujood notes aur sikke ginein. Band hone ke baad is din ki entries lock ho jayengi.</p>
+    <div class="den" id="den"></div>
+    <div class="cl3"><div><span>System cash</span><b id="cdSys">0</b></div><div><span>Counted</span><b id="cdCnt">0</b></div><div><span>Difference</span><b id="cdDiff">0</b></div></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="cdPost" checked style="min-height:auto;width:18px;height:18px"> Farq ko "Cash Short / Excess" mein post karein</label>
+    <input id="cdNote" placeholder="Note (optional)" style="width:100%;margin-bottom:10px">
+    <button class="primary wide" id="cdDo">Close &amp; lock day</button>
+  </div>
+</div>
+
+<!-- ============ JOURNAL ============ -->
+<section class="view" id="v-journal" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2 id="jvTitle">New journal voucher</h2><p>Assets, loans, capital, payables, bank transfer wagaira ke liye. Dr aur Cr barabar hone chahiye.</p></div>
+      <label for="jvTpl" class="lab">Quick template<select id="jvTpl"></select></label></div>
+    <div style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;margin-bottom:12px">
+      <label for="jvDate" class="lab">Date<input type="date" id="jvDate"></label>
+      <label for="jvNarr" class="lab">Narration<input id="jvNarr" placeholder="e.g. Cash deposited in bank"></label>
+    </div>
+    <div class="scroll"><table id="jvLines"><thead><tr><th class="l">Account</th><th>Debit (Dr)</th><th>Credit (Cr)</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <div class="foot" style="margin-top:12px">
+      <button type="button" id="jvAdd">+ Line</button>
+      <button type="button" class="primary" id="jvSave">Save voucher</button>
+      <button type="button" id="jvCancel">New / cancel</button>
+      <span class="hint" id="jvMsg"></span>
+    </div>
+    <div class="vh"><div><h2 style="font-size:26px">Vouchers in period</h2></div></div>
+    <div class="scroll"><table id="jvList"><thead><tr><th>Date</th><th>No.</th><th class="l">Narration</th><th class="l">Accounts</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ PAYROLL ============ -->
+<style>
+.box{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:20px;background:var(--card)}
+.box h3{margin:0 0 4px;font-size:20px}
+.box>p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.addrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.addrow input,.addrow select{flex:1 1 150px}
+.stf{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 120px auto;gap:6px;margin-bottom:6px;align-items:center}
+.stf input{min-height:38px;width:100%}
+.ptabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:8px 0 14px}
+.ptabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);min-height:44px}
+.ptabs button[aria-selected=true]{color:var(--ink);border-color:var(--g)}
+#prT input{min-height:34px;width:84px;text-align:right}
+#prT td,#prT th{padding:6px 8px}
+#prT td.nm{min-width:170px}
+#prT td.nm,#prT th:first-child,#prT tfoot td:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+.pdays{font-size:12px;color:var(--mute);display:block}
+#attT{font-size:12px}
+#attT th,#attT td{padding:2px;text-align:center;border-bottom:1px solid var(--line)}
+#attT td.nm,#attT th.nm{text-align:left;padding:4px 8px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1}
+#attT th.sun{color:var(--red)}
+.ac{min-width:28px;width:28px;min-height:28px;height:28px;padding:0;font:600 12px Inter,sans-serif;border-radius:6px;border:1px solid var(--line)}
+.ac.P{background:color-mix(in srgb,var(--g) 22%,transparent);border-color:transparent}
+.ac.A{background:color-mix(in srgb,var(--red) 25%,transparent);border-color:transparent}
+.ac.L{background:color-mix(in srgb,var(--s1) 22%,transparent);border-color:transparent}
+.ac.H{background:color-mix(in srgb,var(--warn) 25%,transparent);border-color:transparent}
+.ac.O{background:var(--mist);color:var(--mute);border-color:transparent}
+.ac.X{background:color-mix(in srgb,var(--s2) 28%,transparent);border-color:transparent}
+.akey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:6px 0 10px;align-items:center}
+.akey .ac{pointer-events:none;width:auto;padding:0 6px}
+.efrm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.efrm label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600}
+.efrm input,.efrm select{width:100%}
+.efrm .full{grid-column:1/-1}
+.efrm h4{grid-column:1/-1;margin:8px 0 0;font-size:14px;color:var(--gd)}
+@media(max-width:600px){.efrm{grid-template-columns:1fr}}
+.bals{display:flex;gap:6px;flex-wrap:wrap}
+.bals span{font-size:12px;padding:1px 7px;border-radius:99px;background:var(--mist)}
+</style>
+<section class="view" id="v-payroll" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2 id="prHead">Payroll</h2><p>Haazri se tankhwah, overtime, extra din, loan, advance, security aur fine — har employee ka balance mehfooz.</p></div>
+      <div class="foot"><label class="lab" for="prMonth">Month<input type="month" id="prMonth"></label>
+      <label class="lab" for="prVia">Paid via<select id="prVia"></select></label></div></div>
+    <div class="ptabs" role="tablist">
+      <button role="tab" data-pt="sheet" aria-selected="true">Salary sheet</button>
+      <button role="tab" data-pt="att" aria-selected="false">Attendance</button>
+      <button role="tab" data-pt="emp" aria-selected="false">Employees</button>
+      <button role="tab" data-pt="loan" aria-selected="false">Loans, advances &amp; security</button>
+      <button role="tab" data-pt="stmt" aria-selected="false">Employee statement</button>
+    </div>
+    <div id="prNote"></div>
+
+    <div data-pp="sheet">
+      <div class="scroll"><table id="prT"><thead><tr><th class="l">Employee</th><th>Basic</th><th>Paid days</th><th>Earned</th><th>Extra days</th><th>OT hours</th><th>OT amount</th><th>Bonus / allow.</th><th>Gross</th><th>Loan</th><th>Advance</th><th>Security</th><th>Fine</th><th>Other</th><th>Net pay</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      <div class="foot" style="margin-top:12px">
+        <button class="primary" id="prPost">Post payroll</button>
+        <button id="prSheet">Salary sheet PDF</button>
+        <button id="prSlips">Salary slips PDF</button>
+        <span class="hint" id="prMsg"></span>
+      </div>
+      <p class="hint">Earned = basic ÷ mahine ke din × paid days (Present + Paid leave + Off + ½ Half day). Extra days khud likhein (khali chhorein to haazri ke X ginay jayenge); OT ghante × rate. Kisi khane ko khali karne se wo khud-bakhud wali value par wapas aa jata hai. Har khane ke neeche: pichle mahine ka baqi + is mahine diya → katauti ke baad naya baqi. Loan qist, poora advance aur security khud bharte hain — badal sakte hain.</p>
+    </div>
+
+    <div data-pp="att" hidden>
+      <div class="akey"><span>Cell par click karein ya type karein:</span><span><b class="ac P">P</b> Present</span><span><b class="ac A">A</b> Absent</span><span><b class="ac L">L</b> Paid leave</span><span><b class="ac H">H</b> Half day</span><span><b class="ac O">O</b> Off / holiday (paid)</span><span><b class="ac X">X</b> Extra day (off par kaam)</span><span>· Del = khali</span></div>
+      <div class="foot" style="margin-bottom:10px"><button id="attFill">Khali din: Present (Sunday = Off)</button><span class="hint" id="attMsg"></span></div>
+      <div class="scroll"><table id="attT"></table></div>
+    </div>
+
+    <div data-pp="emp" hidden>
+      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
+      <div class="scroll"><table id="empT"><thead><tr><th>Code</th><th class="l">Name</th><th class="l">Designation</th><th class="l">Department</th><th class="l">Phone</th><th>Basic</th><th>Joined</th><th class="l">Balances</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-pp="loan" hidden>
+      <div class="box">
+        <h3>Naya len-den</h3><p>Advance aur loan dene par paisa Cash/Bank se jata hai; salary se katauti par wapas aata hai. Security salary se jama hoti hai aur chhorne par wapas.</p>
+        <div class="addrow" style="margin-top:0">
+          <select id="avKind" aria-label="Type"><option value="adv">Advance diya</option><option value="loan">Loan diya</option><option value="secin">Security jama (cash)</option><option value="secref">Security wapas ki</option></select>
+          <select id="avStaff" aria-label="Employee"></select><input type="date" id="avDate" aria-label="Date"><input id="avAmt" inputmode="decimal" placeholder="Amount"><select id="avVia" aria-label="Paid via"></select><input id="avNote" placeholder="Note (optional)"><button class="primary" id="avAdd">Save</button>
+        </div>
+        <p class="hint" id="avMsg" style="margin:8px 0 0"></p>
+      </div>
+      <h3 style="margin:0 0 2px" id="regHead">Mahana balance register</h3>
+      <p class="hint" style="margin:0 0 6px">Pichle mahine ka baqi + is mahine diya − salary se katauti = naya baqi (agle mahine ka pichla).</p>
+      <div class="scroll"><table id="regT"></table></div>
+      <h3 style="margin:22px 0 6px">Balances (aaj tak)</h3>
+      <div class="scroll"><table id="balT"><thead><tr><th class="l">Employee</th><th>Advance baqi</th><th>Loan baqi</th><th>Loan qist / mahina</th><th>Security jama</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      <h3 style="margin:22px 0 6px">History</h3>
+      <div class="scroll"><table id="avH"><thead><tr><th>Date</th><th class="l">Employee</th><th class="l">Type</th><th class="l">Via</th><th class="l">Note</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-pp="stmt" hidden>
+      <div class="foot" style="margin-bottom:10px"><label class="lab" for="stSel">Employee<select id="stSel"></select></label><button id="stPdf">Statement PDF</button></div>
+      <div id="stHead"></div>
+      <div class="scroll"><table id="stT"><thead><tr><th>Date</th><th class="l">Particulars</th><th>Gross</th><th>Net paid</th><th>Advance baqi</th><th>Loan baqi</th><th>Security jama</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="modal" id="empDlg" hidden role="dialog" aria-modal="true" aria-labelledby="empTitle">
+    <div class="mbox" style="width:min(680px,100%)">
+      <div class="mtop"><b id="empTitle">Employee</b><button type="button" id="empX" aria-label="Close">✕</button></div>
+      <form class="efrm" id="empF" autocomplete="off">
+        <h4>Bunyadi maloomat</h4>
+        <label>Employee code<input name="code" placeholder="e.g. QMC-014"></label>
+        <label>Full name *<input name="name" required></label>
+        <label>Father / husband name<input name="father"></label>
+        <label>CNIC<input name="cnic" placeholder="35202-1234567-1" inputmode="numeric"></label>
+        <label>Phone<input name="phone" inputmode="tel"></label>
+        <label>Designation<input name="des" placeholder="Nurse, Lab tech…"></label>
+        <label>Department<input name="dept" placeholder="OT, Lab, Ward…"></label>
+        <label>Joining date<input name="join" type="date"></label>
+        <label class="full">Address<input name="addr"></label>
+        <h4>Tankhwah</h4>
+        <label>Basic salary (mahana) *<input name="salary" inputmode="decimal" required></label>
+        <label>OT rate / ghanta<input name="otRate" inputmode="decimal" placeholder="Khali = basic ÷ din ÷ 8"></label>
+        <label>Loan qist / mahina<input name="loanInst" inputmode="decimal"></label>
+        <label>Security katauti / mahina<input name="secMonthly" inputmode="decimal"></label>
+        <label>Security ki kul had (target)<input name="secTarget" inputmode="decimal" placeholder="Khali = koi had nahi"></label>
+        <label>Bank / account (salary ke liye)<input name="bank"></label>
+        <h4>Shuru ke balance (agar pehle se hon)</h4>
+        <label>Advance baqi<input name="openAdv" inputmode="decimal"></label>
+        <label>Loan baqi<input name="openLoan" inputmode="decimal"></label>
+        <label>Security jama<input name="openSec" inputmode="decimal"></label>
+        <label>Status<select name="status"><option value="active">Active</option><option value="left">Chhor gaya</option></select></label>
+        <label>Chhorne ki tareekh<input name="left" type="date"></label>
+        <label class="full">Notes<input name="notes"></label>
+        <p class="hint full" id="empMsg" style="margin:0"></p>
+        <div class="foot full"><button class="primary" type="submit">Save employee</button><button type="button" id="empCancel">Cancel</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DOCTORS ============ -->
+<section class="view" id="v-doctors" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Doctor earnings</h2><p id="drSub">QMC Hospital Sales mein har doctor se kitni aamdani hui.</p></div>
+      <button class="primary" id="drXls">Doctors Excel</button></div>
+    <div class="big3"><div><span>Total doctor-wise sales</span><b id="drA">0</b></div><div><span>Top doctor</span><b id="drB" style="font-size:22px">—</b></div><div><span>Doctors with sales</span><b id="drC">0</b></div></div>
+    <div class="scroll"><table id="drT"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <div class="vh" style="margin-top:40px"><div><h2 style="font-size:28px" id="drDH">Doctor detail</h2><p id="drDS"></p></div>
+      <div class="foot"><label class="lab" for="drSel">Doctor<select id="drSel"></select></label><button id="drPdf">Statement PDF</button></div></div>
+    <div class="cols" style="padding-top:0">
+      <div><h3 style="margin:0 0 6px">Day-wise</h3><div class="scroll"><table id="drDay"><tbody></tbody><tfoot></tfoot></table></div></div>
+      <div><h3 style="margin:0 0 6px" id="drMH">Month-wise</h3><div class="scroll"><table id="drMon"><tbody></tbody></table></div></div>
+    </div>
+    <div class="box" style="margin-top:28px">
+      <h3>Doctors list</h3><p>Naam aur specialty. Hide karne se purana record rehta hai. Kaun se heads doctor-wise hain, ye Setup → heads mein tick karein.</p>
+      <div id="drList"></div>
+      <div class="addrow"><input id="ndName" placeholder="Doctor name (e.g. Dr Imran Qadir)"><input id="ndSpec" placeholder="Specialty (e.g. Urologist)"><button id="ndAdd">Add doctor</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LEDGER / TB / PNL / BS ============ -->
+<section class="view" id="v-ledger" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Ledger</h2><p id="ledSub"></p></div>
+      <label for="ledAcc" class="lab" style="min-width:min(360px,100%)">Account<select id="ledAcc"></select></label></div>
+    <div class="scroll"><table id="ledT"><thead><tr><th>Date</th><th class="l">Particulars</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </div>
+</section>
+<section class="view" id="v-trial" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Trial balance</h2><p id="tbSub"></p></div></div>
+    <div id="tbNote"></div>
+    <div class="scroll"><table id="tbT"><thead><tr><th>Code</th><th class="l">Account</th><th class="l">Type</th><th>Debit</th><th>Credit</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </div>
+</section>
+<style>
+.stmt{max-width:860px}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.big3 div{background:var(--mist);border-radius:14px;padding:14px 16px}
+.big3 span{font-size:13px;color:var(--mute);display:block}
+.big3 b{font:600 clamp(22px,3vw,32px) "Space Grotesk",sans-serif}
+@media(max-width:600px){.big3{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-pnl" hidden>
+  <div class="wrap stmt">
+    <div class="vh"><div><h2>Profit &amp; loss</h2><p id="plSub"></p></div></div>
+    <div class="big3"><div><span>Total income</span><b id="plI">0</b></div><div><span>Total expenses</span><b id="plE">0</b></div><div><span id="plNl">Net profit</span><b id="plN">0</b></div></div>
+    <table id="plT"><tbody></tbody></table>
+  </div>
+</section>
+<section class="view" id="v-balance" hidden>
+  <div class="wrap stmt">
+    <div class="vh"><div><h2>Balance sheet</h2><p id="bsSub"></p></div></div>
+    <div class="big3"><div><span>Total assets</span><b id="bsA">0</b></div><div><span>Liabilities</span><b id="bsL">0</b></div><div><span>Owner's equity</span><b id="bsE">0</b></div></div>
+    <div id="bsNote"></div>
+    <table id="bsT"><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- ============ REPORTS ============ -->
+<section class="view" id="v-reports" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Cash flow</h2><p id="cfSub">Cash, bank aur wallets mein kya aaya, kya gaya.</p></div></div>
+    <div class="stmt"><div class="big3"><div><span>Opening cash &amp; bank</span><b id="cfO">0</b></div><div><span>Net change</span><b id="cfN">0</b></div><div><span>Closing cash &amp; bank</span><b id="cfC">0</b></div></div>
+    <table id="cfT"><tbody></tbody></table></div>
+    <div class="vh" style="margin-top:44px"><div><h2 id="cmpHead">Month-wise comparison</h2><p>Har head ka har mahine ka total.</p></div>
+      <div class="foot"><label class="lab" for="cmpYear">Year<input type="number" id="cmpYear" min="2000" max="2100" style="width:110px"></label></div></div>
+    <div class="scroll"><table id="cmpT"></table></div>
+  </div>
+</section>
+
+<!-- ============ SEARCH ============ -->
+<section class="view" id="v-search" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Search</h2><p>Head, account, narration, voucher number ya amount se dhoondein (period upar se).</p></div></div>
+    <div class="foot" style="margin-bottom:12px">
+      <input id="sq" type="search" placeholder="e.g. lab, JV-2026, 15000" style="flex:1 1 260px" aria-label="Search text">
+      <input id="sMin" inputmode="decimal" placeholder="Min amount" style="width:130px" aria-label="Minimum amount">
+      <input id="sMax" inputmode="decimal" placeholder="Max amount" style="width:130px" aria-label="Maximum amount">
+      <select id="sType" aria-label="Type"><option value="">All types</option><option value="i">Income</option><option value="e">Expense</option><option value="jv">Journal</option><option value="adv">Staff loan / advance</option><option value="pay">Payroll</option><option value="close">Cash short/excess</option></select>
+    </div>
+    <p class="hint" id="sCount"></p>
+    <div class="scroll"><table id="sT"><thead><tr><th>Date</th><th class="l">Type</th><th class="l">Description</th><th class="l">Dr / Cr</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ ASSETS ============ -->
+<section class="view" id="v-assets" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2 id="faHead">Fixed assets</h2><p>Cost = asset account ka balance saal ke aakhir par. Depreciation straight-line; rate Setup mein badlein.</p></div></div>
+    <div class="scroll"><table id="faT"><thead><tr><th class="l">Asset account</th><th>Cost</th><th>Rate %</th><th>Depreciation for year</th><th>Accumulated</th><th>Book value</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <div class="foot" style="margin-top:12px"><button class="primary" id="faPost">Post depreciation</button><span class="hint" id="faMsg"></span></div>
+  </div>
+</section>
+
+<!-- ============ ACTIVITY ============ -->
+<section class="view" id="v-activity" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Activity log</h2><p>Kis ne kab kya badla — pichle 60 din.</p></div>
+      <label class="lab" for="acDay">Day<input type="date" id="acDay"></label></div>
+    <div class="scroll"><table id="acT"><thead><tr><th>Time</th><th class="l">User</th><th class="l">Action</th><th class="l">Detail</th></tr></thead><tbody></tbody></table></div>
+    <div id="srvLogBox" hidden>
+      <div class="vh" style="margin-top:36px"><div><h2 style="font-size:26px">Database change history</h2><p>Convex database mein har record ka har badlaav (server par darj, mitaya nahi ja sakta) — aakhri 200.</p></div></div>
+      <div class="scroll"><table id="srvLog"><thead><tr><th>When</th><th class="l">User</th><th class="l">Change</th><th class="l">Record</th><th class="l">Detail</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SETUP ============ -->
+<style>
+.box td input,.box td select{min-height:38px;width:100%}
+.box td{padding:4px 6px}
+.prev{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:6px;align-items:center;margin-bottom:6px;font-size:14px}
+.prev input{text-align:right}
+</style>
+<style>
+.efrm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.efrm label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600}
+.efrm input,.efrm select{width:100%}
+.efrm .full{grid-column:1/-1}
+.efrm h4{grid-column:1/-1;margin:8px 0 0;font-size:14px;color:var(--gd)}
+@media(max-width:600px){.efrm{grid-template-columns:1fr}}
+.bk{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:2px}
+</style>
+<section class="view" id="v-setup" hidden>
+  <div class="wrap">
+    <div class="vh"><div><h2>Setup</h2><p>Chart of accounts, opening balances, heads aur posting. Sirf owner/editor badal sakte hain.</p></div></div>
+    <div id="setupRO"></div>
+    <div class="box" id="usersBox" hidden>
+      <h3>Users &amp; roles</h3>
+      <p>Naye log app khol kar "Create account" se account banate hain; phir yahan unhein role dein. <b>Accountant</b>: entries, vouchers, day close. <b>Viewer</b>: sirf dekhna. <b>Admin</b>: sab kuch (sirf owner bana sakta hai).</p>
+      <div class="scroll"><table id="usersT"><thead><tr><th class="l">Username</th><th class="l">Role</th><th>Joined</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" id="usersMsg"></p>
+    </div>
+    <div class="box">
+      <h3>My account</h3>
+      <p>Password badlein.</p>
+      <form class="addrow" id="pwForm" style="margin-top:0" autocomplete="on">
+        <input type="password" id="pwOld" placeholder="Current password" autocomplete="current-password" aria-label="Current password">
+        <input type="password" id="pwNew" placeholder="New password" autocomplete="new-password" aria-label="New password">
+        <button type="submit">Change password</button>
+      </form>
+      <span id="pwStrength"><span class="meter"><i id="pwMeter"></i></span><ul class="rules" id="pwRules"></ul></span>
+      <p class="hint" id="pwMsg"></p>
+    </div>
+    <div class="box">
+      <h3>Login history</h3>
+      <p id="lhSub">Har sign-in ka record — kamyab aur nakaam.</p>
+      <div class="scroll"><table id="lhT"><thead><tr><th>When</th><th class="l">Username</th><th class="l">Result</th><th class="l">Device</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="box" id="dbBox">
+      <h3>Database file (backup &amp; restore)</h3>
+      <p>Poora record ek file mein: SQLite database (.sqlite), MS Access mein import ke liye Excel, aur restore ke liye backup. Hafte mein kam az kam ek dafa download karke mehfooz jagah rakhein.</p>
+      <div class="foot">
+        <button class="primary" id="dbDown">Download database (.zip)</button>
+        <label class="lab" for="dbFile">Restore from backup (.zip / .json)<input type="file" id="dbFile" accept=".zip,.json"></label>
+      </div>
+      <p class="hint" id="dbMsg" style="margin:10px 0 0"></p>
+      <div class="foot" id="dbConfirm" hidden style="margin-top:8px"><button id="dbDo" style="border-color:var(--red);color:var(--red)">Haan, mojooda data replace karein</button><button id="dbNo">Cancel</button></div>
+    </div>
+    <div class="box">
+      <h3>Hospital &amp; books</h3>
+      <p>Naam PDF vouchers par chhapta hai. Opening balances books start date ke hain. Financial year: January – December.</p>
+      <div class="addrow" style="margin-top:0">
+        <label class="lab" for="orgName" style="flex:2 1 240px">Hospital name<input id="orgName"></label>
+        <label class="lab" for="orgAddr" style="flex:2 1 240px">Address / phone<input id="orgAddr"></label>
+        <label class="lab" for="bStart" style="flex:1 1 150px">Books start date<input type="date" id="bStart"></label>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Chart of accounts &amp; opening balances</h3>
+      <p>Debit balance (cash, bank, assets, drawings) Dr mein; credit balance (loans, payables, capital) Cr mein.</p>
+      <div id="obNote"></div>
+      <div class="scroll"><table id="coaT"><thead><tr><th>Code</th><th class="l">Account name</th><th class="l">Type</th><th class="l">Group</th><th>Opening</th><th>Dr/Cr</th><th>Dep. %</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="addrow"><input id="naName" placeholder="New account (e.g. Meezan Bank, Dr Mubashar payable)"><select id="naGroup" aria-label="Group"></select><button id="naAdd">Add account</button></div>
+      <div class="foot" style="margin-top:10px"><button class="primary" type="button" id="bankAdd">+ Bank / wallet account</button><span class="hint">Bank ka naam, account title, account number, IBAN aur branch ke saath.</span></div>
+      <div class="modal" id="accDlg" hidden role="dialog" aria-modal="true" aria-labelledby="accTitle">
+        <div class="mbox" style="width:min(680px,100%)">
+          <div class="mtop"><b id="accTitle">Account</b><button type="button" id="accX" aria-label="Close">✕</button></div>
+          <form class="efrm" id="accF" autocomplete="off">
+            <h4>Account</h4>
+            <label>Account ka naam (ledger mein) *<input name="name" required placeholder="e.g. Meezan Bank – Current"></label>
+            <label>Code<input name="code" placeholder="khud ban jata hai"></label>
+            <label>Group<select name="group" id="accGroup"></select></label>
+            <label>Status<select name="status"><option value="active">Active</option><option value="off">Hidden (band)</option></select></label>
+            <div class="full efrm" id="bankFields" style="padding:0">
+              <h4>Bank / wallet ki tafseel</h4>
+              <label>Qisam<select name="kind"><option value="bank">Bank account</option><option value="wallet">Mobile wallet (JazzCash / Easypaisa)</option><option value="cash">Cash / galla</option></select></label>
+              <label>Bank / company ka naam<input name="bankName" placeholder="Meezan Bank, HBL, JazzCash…"></label>
+              <label>Account title<input name="title" placeholder="Qadir Medical Complex"></label>
+              <label>Account number<input name="number" inputmode="numeric" placeholder="0123-0101234567"></label>
+              <label>IBAN<input name="iban" placeholder="PK36 MEZN 0001 2301 0123 4567" autocapitalize="characters"></label>
+              <label>Account type<select name="acType"><option value="">—</option><option>Current</option><option>Saving</option><option>Business</option><option>PLS</option><option>Wallet</option></select></label>
+              <label>Branch<input name="branch" placeholder="Branch ka naam / sheher"></label>
+              <label>Branch code<input name="branchCode" inputmode="numeric"></label>
+              <label>Bank ka phone / RM<input name="phone" inputmode="tel"></label>
+              <label>Account kholne ki tareekh<input name="opened" type="date"></label>
+            </div>
+            <h4>Opening balance</h4>
+            <label>Amount<input name="ob" inputmode="decimal" placeholder="0"></label>
+            <label>Dr / Cr<select name="side"><option value="dr">Dr (asset / jama)</option><option value="cr">Cr (liability / udhaar)</option></select></label>
+            <label id="accRateL">Depreciation % (fixed asset)<input name="rate" inputmode="decimal"></label>
+            <label class="full">Notes<input name="notes"></label>
+            <p class="hint full" id="accMsg" style="margin:0"></p>
+            <div class="foot full"><button class="primary" type="submit">Save account</button><button type="button" id="accCancel">Cancel</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Daily heads → ledger posting</h3>
+      <p>Har head ka number entry mein use hota hai. Head kis account mein jaye, aur paisa kahan se aaye/jaye.</p>
+      <div class="scroll"><table id="hdT"><thead><tr><th>No.</th><th class="l">Head</th><th class="l">Posts to account</th><th class="l">Received / paid via</th><th>Doctor-wise</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="addrow"><input id="nhName" placeholder="New head name"><select id="nhType" aria-label="Head type"><option value="income">Income head</option><option value="expense">Expense head</option></select><button id="nhAdd">Add head</button></div>
+    </div>
+    <div class="box">
+      <h3 id="prevTitle">Previous month detail</h3>
+      <p>Monthly closing Excel ki "Previous Month Detail" row. Khali chhorein to pichle mahine ke totals khud aate hain.</p>
+      <label for="pvMonth" class="hint">Month <input type="month" id="pvMonth"></label>
+      <div id="prevList" style="margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+<div class="tip" id="tip" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
