@@ -50,6 +50,23 @@ const auth = new AuthClient({
   storageNamespace: url,
 });
 
+/* ---------- connection banner: tell the user when the live link to the server is down ---------- */
+{
+  let t = 0;
+  const bar = document.createElement("div");
+  bar.id = "netBanner";
+  bar.setAttribute("role", "status");
+  bar.hidden = true;
+  bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:300;max-width:92vw;padding:10px 16px;border-radius:12px;background:#92400e;color:#fff;font:600 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)";
+  bar.textContent = "Server se rabta toot gaya — connection wapas aane par changes khud save ho jayenge. Is page ko band na karein.";
+  document.body.append(bar);
+  client.subscribeToConnectionState((st) => {
+    clearTimeout(t);
+    if (st.isWebSocketConnected) { bar.hidden = true; return; }
+    t = setTimeout(() => { bar.hidden = false; }, 8000);
+  });
+}
+
 /* ---------- error mapping: Convex errors -> codes the app understands ---------- */
 const codeOf = (e) => {
   const c = e?.data?.code;
@@ -196,6 +213,8 @@ const device = () => {
   return `${b}${o ? " on " + o : ""}`;
 };
 
+const timed = (p, ms) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 const REMEMBER = "qmc-remember-username";
 try {
   const u = localStorage.getItem(REMEMBER);
@@ -252,7 +271,8 @@ $("gateForm").addEventListener("submit", async (e) => {
   }
   $("gBtn").disabled = true;
   try {
-    const r = await client.mutation(signUpMode ? API.signUp : API.signIn, { username, password });
+    // Over plain HTTPS (not the live socket) so it answers or fails even when websockets are blocked.
+    const r = await timed(http.mutation(signUpMode ? API.signUp : API.signIn, { username, password }), 30000);
     if (r.status === "complete") {
       try { $("gRemember").checked ? localStorage.setItem(REMEMBER, username) : localStorage.removeItem(REMEMBER); } catch {}
       await auth.setSession(r.tokens);
@@ -271,7 +291,9 @@ $("gateForm").addEventListener("submit", async (e) => {
       }
     }
   } catch (err) {
-    $("gErr").textContent = "Server se rabta nahi ho saka — internet check karein.";
+    $("gErr").textContent = err && err.message === "timeout"
+      ? "Server jawab nahi de raha — thori der baad dobara koshish karein."
+      : "Server se rabta nahi ho saka — internet check karein.";
   } finally {
     if (Date.now() >= lockUntil) $("gBtn").disabled = false;
   }
@@ -308,7 +330,22 @@ function startIdleWatch() {
 /* ---------- boot ---------- */
 let started = false;
 let meNow = null;
+let loadWatch = 0;
 function showGate(state) {
+  clearTimeout(loadWatch);
+  $("gateLoading").textContent = "Connecting…";
+  if (state === "loading") {
+    // If the server never answers (blocked network, VPN, firewall) say so instead of waiting forever.
+    loadWatch = setTimeout(() => {
+      $("gateLoading").innerHTML = "";
+      const m = document.createElement("div");
+      m.textContent = "Server se connection nahi ban raha — internet, VPN ya firewall check karein, phir dobara koshish karein.";
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "alt"; b.textContent = "Dobara koshish karein";
+      b.onclick = () => location.reload();
+      $("gateLoading").append(m, b);
+    }, 12000);
+  }
   $("gateLoading").hidden = state !== "loading";
   $("gateForm").hidden = state !== "form";
   $("gatePending").hidden = state !== "pending";
@@ -440,6 +477,7 @@ function extras(me) {
 }
 
 (async () => {
+  showGate("loading");
   await auth.init();
   client.setAuth(auth.fetchAccessToken);
   let meUnsub = null;
