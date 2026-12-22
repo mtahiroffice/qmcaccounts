@@ -19,6 +19,9 @@ const API = {
   members: fn("members:list"),
   setRole: fn("members:setRole"),
   removeMember: fn("members:remove"),
+  addUser: fn("members:addUser"),
+  renameUser: fn("members:rename"),
+  resetPw: fn("members:resetPassword"),
   changes: fn("members:recentChanges"),
   tagDevice: fn("security:tagDevice"),
   logFailed: fn("security:logFailed"),
@@ -188,7 +191,7 @@ const errText = (u) => {
 /* password rules + strength */
 const COMMON = ["password", "12345678", "123456789", "qwerty123", "11111111", "pakistan", "password1", "abc12345", "iloveyou", "admin123", "qmc12345"];
 const RULES = [
-  ["8+ characters", (p) => p.length >= 8],
+  ["10+ characters", (p) => p.length >= 10],
   ["Harf (a-z)", (p) => /[A-Za-z]/.test(p)],
   ["Number (0-9)", (p) => /\d/.test(p)],
   ["Bara + chhota harf", (p) => /[a-z]/.test(p) && /[A-Z]/.test(p)],
@@ -419,7 +422,8 @@ function extras(me) {
   $("srvLogBox").hidden = false;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", pending: "Pending (no access)" };
-  let rmId = null, lastList = [];
+  let rmId = null, edId = null, rsId = null, lastList = [];
+  const say = (t) => { $("usersMsg").dataset.keep = "1"; $("usersMsg").textContent = t; };
   const drawUsers = (list) => {
     const rows = [...list].sort((a, b) => (a.role === "pending" ? -1 : 0) - (b.role === "pending" ? -1 : 0) || a.joined - b.joined);
     $("usersT").tBodies[0].innerHTML = rows
@@ -429,7 +433,18 @@ function extras(me) {
           .filter((r) => me.role === "owner" || r !== "admin")
           .map((r) => `<option value="${r}"${r === m.role ? " selected" : ""}>${ROLES[r]}</option>`)
           .join("");
-        return `<tr><td class="l"><b>${esc(m.username || "(no name)")}</b>${m.userId === me.userId ? ' <span class="hint">· you</span>' : ""}</td><td class="l">${locked ? ROLES[m.role] : `<select data-uid="${esc(m.userId)}" aria-label="Role">${opts}</select>`}</td><td>${new Date(m.joined).toLocaleDateString("en-GB")}</td><td class="l">${locked || m.userId === me.userId ? "" : rmId === m.userId ? `<span style="display:flex;gap:6px"><button class="btn-danger btn-sm" data-rmgo="${esc(m.userId)}">Haan, delete</button><button class="btn-sm" data-rmx>Cancel</button></span>` : `<button class="btn-sm" data-rm="${esc(m.userId)}">Delete</button>`}</td></tr>`;
+        const canManage = me.role === "owner" || (m.role !== "admin" && m.role !== "owner");
+        const self = m.userId === me.userId;
+        const uid = esc(m.userId);
+        const nameCell = edId === m.userId
+          ? `<input data-ename="${uid}" value="${esc(m.username)}" aria-label="Username" autocapitalize="none" style="min-height:36px;width:100%;min-width:150px">`
+          : `<b>${esc(m.username || "(no name)")}</b>${self ? ' <span class="hint">· you</span>' : ""}`;
+        let act = "";
+        if (edId === m.userId) act = `<span style="display:flex;gap:6px"><button class="btn-sm primary" data-esave="${uid}">Save</button><button class="btn-sm" data-ecancel>Cancel</button></span>`;
+        else if (rsId === m.userId) act = `<span style="display:flex;gap:6px;flex-wrap:wrap"><input type="password" data-rspw="${uid}" placeholder="New password (10+)" autocomplete="new-password" aria-label="New password" style="min-height:36px;min-width:170px"><button class="btn-sm primary" data-rsgo="${uid}">Set password</button><button class="btn-sm" data-ecancel>Cancel</button></span>`;
+        else if (rmId === m.userId) act = `<span style="display:flex;gap:6px"><button class="btn-danger btn-sm" data-rmgo="${uid}">Haan, delete</button><button class="btn-sm" data-rmx>Cancel</button></span>`;
+        else if (canManage) act = `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-sm" data-ued="${uid}">Edit</button>${self ? "" : `<button class="btn-sm" data-urs="${uid}">Reset password</button>`}${m.role === "owner" || self ? "" : `<button class="btn-sm" data-rm="${uid}">Delete</button>`}</span>`;
+        return `<tr><td class="l">${nameCell}</td><td class="l">${locked ? ROLES[m.role] : `<select data-uid="${uid}" aria-label="Role">${opts}</select>`}</td><td>${new Date(m.joined).toLocaleDateString("en-GB")}</td><td class="l">${act}</td></tr>`;
       })
       .join("");
     const pend = rows.filter((m) => m.role === "pending").length;
@@ -437,17 +452,55 @@ function extras(me) {
   };
   client.onUpdate(API.members, {}, (list) => { lastList = list; drawUsers(list); });
   $("usersT").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-rm],[data-rmgo],[data-rmx]");
+    const b = e.target.closest("[data-rm],[data-rmgo],[data-rmx],[data-ued],[data-esave],[data-ecancel],[data-urs],[data-rsgo]");
     if (!b) return;
-    if (b.dataset.rm) { rmId = b.dataset.rm; return drawUsers(lastList); }
-    if ("rmx" in b.dataset) { rmId = null; return drawUsers(lastList); }
+    if (b.dataset.ued) { edId = b.dataset.ued; rsId = rmId = null; say(""); return drawUsers(lastList); }
+    if (b.dataset.urs) { rsId = b.dataset.urs; edId = rmId = null; say(""); return drawUsers(lastList); }
+    if (b.dataset.rm) { rmId = b.dataset.rm; edId = rsId = null; return drawUsers(lastList); }
+    if ("rmx" in b.dataset || "ecancel" in b.dataset) { rmId = edId = rsId = null; return drawUsers(lastList); }
+    if (b.dataset.esave) {
+      const un = b.closest("tr").querySelector("[data-ename]").value.trim();
+      if (!/^[A-Za-z0-9._-]{3,32}$/.test(un)) return say("Username 3–32 characters: harf, number, . _ -");
+      try { await client.mutation(API.renameUser, { userId: b.dataset.esave, username: un }); say("Username update ho gaya."); edId = null; }
+      catch (err) { say(err?.data?.message || "Username nahi badla."); }
+      return drawUsers(lastList);
+    }
+    if (b.dataset.rsgo) {
+      const pw = b.closest("tr").querySelector("[data-rspw]").value;
+      if (!RULES.every(([, f], i) => !REQUIRED.includes(i) || f(pw))) return say("Naya password: 10+ characters, harf aur number, aur aam password nahi.");
+      try { await client.mutation(API.resetPw, { userId: b.dataset.rsgo, password: pw }); say("Password reset ho gaya — naya password user ko de dein."); rsId = null; }
+      catch (err) { say(err?.data?.message || "Password reset nahi hua."); }
+      return drawUsers(lastList);
+    }
     try {
       await client.mutation(API.removeMember, { userId: b.dataset.rmgo });
-      $("usersMsg").textContent = "User delete ho gaya.";
+      say("User delete ho gaya.");
     } catch (err) {
-      $("usersMsg").textContent = err?.data?.message || "User delete nahi hua.";
+      say(err?.data?.message || "User delete nahi hua.");
     }
     rmId = null;
+  });
+  $("usersT").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches("[data-ename],[data-rspw]")) { e.preventDefault(); e.target.closest("tr").querySelector("[data-esave],[data-rsgo]").click(); }
+    else if (e.key === "Escape" && e.target.matches("[data-ename],[data-rspw]")) { edId = rsId = null; drawUsers(lastList); }
+  });
+  // add a user directly
+  if (me.role !== "owner") $("nuRole").querySelector('[value="admin"]')?.remove();
+  strength("", $("nuMeter"), $("nuRules"));
+  $("nuPass").addEventListener("input", () => strength($("nuPass").value, $("nuMeter"), $("nuRules")));
+  $("nuForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const un = $("nuUser").value.trim(), pw = $("nuPass").value;
+    if (!/^[A-Za-z0-9._-]{3,32}$/.test(un)) return say("Username 3–32 characters: harf, number, . _ -");
+    if (!strength(pw, $("nuMeter"), $("nuRules"))) return say("Password: 10+ characters, harf aur number, aur aam password nahi.");
+    $("nuBtn").disabled = true;
+    try {
+      await client.mutation(API.addUser, { username: un, password: pw, role: $("nuRole").value });
+      say(`${un} ka account ban gaya. Username aur password unhein de dein.`);
+      $("nuUser").value = $("nuPass").value = "";
+      strength("", $("nuMeter"), $("nuRules"));
+    } catch (err) { say(err?.data?.message || "User nahi bana — dobara koshish karein."); }
+    $("nuBtn").disabled = false;
   });
   $("usersT").addEventListener("change", async (e) => {
     const s = e.target.closest("[data-uid]");
