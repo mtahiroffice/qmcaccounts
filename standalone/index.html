@@ -1485,7 +1485,7 @@ const headById=(k,id)=>H[k==='i'?'income':'expense'].find(h=>h.id===id);
 const headAcc=h=>h.acc||NAME_MAP[h.name]||('H'+h.id);
 const headMoney=h=>h.money||(h.on?'bank1':'cash');
 const isOnline=h=>headMoney(h)!=='cash';
-const isDrw=h=>h.drw!=null?!!h.drw:(h.name==='QMC Hospital Sales'||h.name==='QMC Hospital online');
+const isDrw=h=>h.drw!=null?!!h.drw:/hospital\s*(sales?|online)|all\s*doctors/i.test(h.name||'');
 const drName=id=>id==='other'?'Other / no doctor':(DR[id]?.name||'(doctor)');
 function drEarn(from,to){
   const out={};
