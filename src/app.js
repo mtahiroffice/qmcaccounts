@@ -90,6 +90,7 @@ const headById=(k,id)=>H[k==='i'?'income':'expense'].find(h=>h.id===id);
 const headAcc=h=>h.acc||NAME_MAP[h.name]||('H'+h.id);
 const headMoney=h=>h.money||(h.on?'bank1':'cash');
 const isOnline=h=>headMoney(h)!=='cash';
+const isEmpH=(k,h)=>k==='e'&&!!h&&(h.emp!=null?!!h.emp:/advance/i.test(h.name||''));
 const isDrw=h=>h.drw!=null?!!h.drw:/hospital\s*(sales?|online)|all\s*doctors/i.test(h.name||'');
 const drName=id=>id==='other'?'Other / no doctor':(DR[id]?.name||'(doctor)');
 function drEarn(from,to){
@@ -261,21 +262,25 @@ function setSel(v){
 }
 
 /* ---------- daily entry ---------- */
+function advRows(k){
+  if(k!=='e')return '';const lk=isLocked(date)||!canWrite();
+  return Object.values(AV).filter(v=>v.src==='entry'&&v.date===date&&(v.kind||'adv')==='adv').sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(v=>{const hh=v.hid?headById('e',v.hid):null;return `<li><span>${esc(hh?.name||'Staff advance')}<em class="tag">Advance</em><span class="drs">${esc(staffName(v.staff))}${v.note&&v.note!==hh?.name?' · '+esc(v.note):''} — employee account</span></span><b>${money(v.amount)}</b><i></i><button type="button" data-avdel="${esc(v.id)}" aria-label="Delete advance"${lk?' disabled':''}>✕</button></li>`}).join('')}
 function listHTML(k){
   const en=E[date]?.[k]||{},hs=H[k==='i'?'income':'expense'].filter(h=>en[h.id]);
-  if(!hs.length)return '<li class="none">No entries yet</li>';
+  const ar=advRows(k);
+  if(!hs.length)return ar||'<li class="none">No entries yet</li>';
   const lk=isLocked(date)||!canWrite();
   const brs=E[date]?.dr||{},nts=E[date]?.nt||{},lns=E[date]?.ln||{};
   return hs.map(h=>{const nk=k+':'+h.id,L=lns[nk],ei=esc(h.id);
     let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).sort((p,q)=>(+q[1]||0)-(+p[1]||0)).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
     if(L)r+=L.map((x,i)=>`<li class="sub"><span>${i+1}. ${x.nt?esc(x.nt):'—'}</span><b>${money(x.v)}</b><i></i><button type="button" data-edl="${k}:${ei}:${i}"${lk?' disabled':''}>Edit</button><button type="button" data-dell="${k}:${ei}:${i}" aria-label="Delete entry"${lk?' disabled':''}>✕</button></li>`).join('');
-    return r}).join('');
+    return r}).join('')+ar;
 }
 function fillForm(){
   if(!date)return;
   $('incList').innerHTML=listHTML('i');$('expList').innerHTML=listHTML('e');
   const lk=isLocked(date),dis=!canWrite()||lk;
-  ['headQ','amt','narr','multi','addBtn','calcBtn','clearDay'].forEach(i=>$(i).disabled=dis);
+  ['headQ','amt','narr','multi','addBtn','calcBtn','clearDay','empSel'].forEach(i=>$(i).disabled=dis);
   const d=pd(date);$('dayname').textContent=`${WD[d.getDay()]} · ${ymName(date.slice(0,7))}`;
   $('date').value=date;
   const c=CL[date];
@@ -292,7 +297,14 @@ function updateKpis(){
   const banks=moneyList().filter(a=>a.id!=='cash');
   $('k-bank').textContent=banks.length?'Bank & wallets: '+money(banks.reduce((t,a)=>t+balTo(a.id,date),0)):'';
 }
+function empUpdate(){
+  const w=$('empWrap');if(!w)return;const[k,id]=(sel||':').split(':'),h=sel?headById(k,id):null,on=!!h&&isEmpH(k,h);w.hidden=!on;if(!on)return;
+  const cur=$('empSel').value,act=Object.values(ST).filter(s=>!s.off&&s.status!=='left').sort((a,b)=>a.name.localeCompare(b.name));
+  $('empSel').innerHTML='<option value="">— Chunein —</option><option value="n">Normal expense (employee nahi)</option>'+act.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.code?' · '+esc(s.code):''}</option>`).join('');
+  if([...$('empSel').options].some(o=>o.value===cur))$('empSel').value=cur;
+}
 function headInfo(){
+  empUpdate();
   if(!sel){$('addBtn').textContent='Add';return}
   const[k,id]=sel.split(':'),cur=+(E[date]?.[k]?.[id])||0,h=headById(k,id);if(!h)return;
   const dw=k==='i'&&isDrw(h),mul=multiOn()&&!dw;
@@ -741,7 +753,7 @@ function renderSetup_(){
   const d=r2(C.accounts.reduce((t,a)=>t+(+a.ob||0),0)),dr=C.accounts.reduce((t,a)=>t+Math.max(0,+a.ob||0),0),cr=C.accounts.reduce((t,a)=>t+Math.max(0,-(+a.ob||0)),0);
   $('obNote').innerHTML=d?`<div class="note">Opening Dr ${money(dr)} · Cr ${money(cr)} · farq ${money(Math.abs(d))}. Farq aam taur par Capital mein daala jata hai.</div>`:`<div class="note ok">Opening balances barabar hain (Dr ${money(dr)} = Cr ${money(cr)}).</div>`;
   $('naGroup').innerHTML=grpOpts('Cash & bank');
-  const hrow=(h,k,i)=>`<tr${h.off?' class="empty"':''}><td>${headNo(k==='income'?'i':'e',i)}</td><td class="l"><input data-hk="${k}" data-hid="${esc(h.id)}" data-f="name" value="${esc(h.name)}" style="min-width:200px" aria-label="Head name"></td><td class="l"><select data-hk="${k}" data-hid="${esc(h.id)}" data-f="acc" style="min-width:220px" aria-label="Posts to account"><option value="">Own account (${esc(h.name)})</option>${accOptions(h.acc||NAME_MAP[h.name]||'',a=>!a.head)}</select></td><td class="l"><select data-hk="${k}" data-hid="${esc(h.id)}" data-f="money" aria-label="Received or paid via">${accOptions(headMoney(h),moneyAccs)}</select></td><td>${k==='income'?`<input type="checkbox" data-hk="${k}" data-hid="${esc(h.id)}" data-f="drw" aria-label="Doctor-wise"${isDrw(h)?' checked':''} style="min-height:auto;width:20px;height:20px">`:''}</td><td><button data-hhide="${k}:${esc(h.id)}">${h.off?'Show':'Hide'}</button></td></tr>`;
+  const hrow=(h,k,i)=>`<tr${h.off?' class="empty"':''}><td>${headNo(k==='income'?'i':'e',i)}</td><td class="l"><input data-hk="${k}" data-hid="${esc(h.id)}" data-f="name" value="${esc(h.name)}" style="min-width:200px" aria-label="Head name"></td><td class="l"><select data-hk="${k}" data-hid="${esc(h.id)}" data-f="acc" style="min-width:220px" aria-label="Posts to account"><option value="">Own account (${esc(h.name)})</option>${accOptions(h.acc||NAME_MAP[h.name]||'',a=>!a.head)}</select></td><td class="l"><select data-hk="${k}" data-hid="${esc(h.id)}" data-f="money" aria-label="Received or paid via">${accOptions(headMoney(h),moneyAccs)}</select></td><td>${k==='income'?`<input type="checkbox" data-hk="${k}" data-hid="${esc(h.id)}" data-f="drw" aria-label="Doctor-wise"${isDrw(h)?' checked':''} style="min-height:auto;width:20px;height:20px">`:`<input type="checkbox" data-hk="${k}" data-hid="${esc(h.id)}" data-f="emp" aria-label="Staff advance head" title="Staff advance head"${isEmpH('e',h)?' checked':''} style="min-height:auto;width:20px;height:20px">`}</td><td><button data-hhide="${k}:${esc(h.id)}">${h.off?'Show':'Hide'}</button></td></tr>`;
   $('hdT').tBodies[0].innerHTML=`<tr class="grp"><td colspan="6">Income heads</td></tr>`+H.income.map((h,i)=>hrow(h,'income',i)).join('')+`<tr class="grp"><td colspan="6">Expense heads</td></tr>`+H.expense.map((h,i)=>hrow(h,'expense',i)).join('');
   $('v-setup').querySelectorAll('input:not(#pvMonth):not([data-pid]),select,button').forEach(e=>{if(!e.closest('#pwForm,#usersBox'))e.disabled=ro});$('dbDown').disabled=!ready;$('dbFile').disabled=ro;
   renderPrev();
@@ -1652,6 +1664,13 @@ $('ef').addEventListener('submit',e=>{
   if(!sel){$('headInfo').textContent='Pehle head chunein.';$('headQ').focus();return}
   if(!$('drPanel').hidden){drSave();return}
   const v=parse($('amt').value);if(v===null){$('amt').classList.add('bad');$('amt').focus();return}
+  {const[k0,id0]=sel.split(':'),h0=headById(k0,id0);
+    if(isEmpH(k0,h0)){const sv=$('empSel').value;
+      if(!sv){$('headInfo').textContent='Employee chunein (ya "Normal expense").';$('empSel').focus();return}
+      if(sv!=='n'){if(!v){$('amt').classList.add('bad');$('amt').focus();return}if(isLocked(date)||!canWrite()){toast('Ye din band hai.','bad');return}
+        const aid='v'+Date.now().toString(36),doc={id:aid,kind:'adv',staff:sv,date,amount:v,via:headMoney(h0),note:($('narr').value.trim()||h0.name),by:role.id||'',src:'entry',hid:h0.id};
+        AV[aid]=doc;write('adv/'+aid,doc);audit('Advance diya',`${staffName(sv)} · ${money(v)} · ${date} (daily entry · ${h0.name})`);
+        $('amt').value='';$('narr').value='';setSel('');$('headQ').focus();const m=`${staffName(sv)}: advance ${money(v)} us ke account mein`;$('headInfo').textContent=m;toast(m,'good');renderAll();return}}}
   const[k,id]=sel.split(':');{const nt=$('narr').value,dw=k==='i'&&isDrw(headById(k,id));
     if(!dw&&(multiOn()||edLine>=0)){const arr=getLines(date,k,id);if(edLine>=0&&arr[edLine]){if(v)arr[edLine]={v,nt};else arr.splice(edLine,1)}else if(v)arr.push({v,nt});setLines(date,k,id,arr)}
     else setEntry(date,k,id,v,undefined,nt,[])}
@@ -1785,6 +1804,7 @@ $('v-setup').addEventListener('change',e=>{
     if(f==='acc'){h.acc=t.value||'H'+h.id}
     if(f==='money'){h.money=t.value;h.on=t.value==='cash'?0:1}
     if(f==='drw'){h.drw=t.checked?1:0}
+    if(f==='emp'){h.emp=t.checked?1:0}
     bump();saveHeads();audit('Head changed',`${h.name} · ${f}`);renderSetup();
   }
   if(t.dataset.pid){const ym=$('pvMonth').value||month,v=parse(t.value);if(v===null)return;const p={...(M[ym]?.prev||{})};if(t.value.trim()==='')delete p[t.dataset.pid];else p[t.dataset.pid]=v;M[ym]={...(M[ym]||{}),prev:p};write('months/'+ym,{prev:p})}
