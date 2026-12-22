@@ -476,7 +476,7 @@ function renderEmp(){
   const showLeft=$('empShowLeft').checked,ad=role.admin&&ready;
   const list=Object.values(ST).filter(s=>showLeft||(!s.off&&s.status!=='left')).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
-  $('empNew').disabled=!ad;
+  $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
 }
 const EMP_NUM=['salary','otRate','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
@@ -1766,6 +1766,84 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
 $('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
 $('stSel').addEventListener('change',renderStmt);
 $('empShowLeft').addEventListener('change',renderEmp);
+
+/* ---- employees: Excel download / bulk upload ---- */
+const EMP_XL=[['id','ID (do not edit)'],['code','Code'],['name','Name *'],['father','Father / husband name'],['cnic','CNIC'],['phone','Phone'],['des','Designation'],['dept','Department'],['join','Joining date (YYYY-MM-DD)'],['addr','Address'],['salary','Basic salary *'],['otRate','OT rate / hour'],['loanInst','Loan installment / month'],['secMonthly','Security deduction / month'],['secTarget','Security target'],['bank','Bank / account'],['openAdv','Opening advance'],['openLoan','Opening loan'],['openSec','Opening security'],['status','Status (active / left)'],['left','Left date (YYYY-MM-DD)'],['notes','Notes']];
+const EMP_ALIAS={employeecode:'code',empcode:'code',fullname:'name',employeename:'name',fathername:'father',husbandname:'father',fatherhusbandname:'father',designation:'des',department:'dept',joiningdate:'join',joiningdateyyyymmdd:'join',dateofjoining:'join',address:'addr',basic:'salary',basicsalary:'salary',salary:'salary',otrate:'otRate',otratehour:'otRate',otrateperhour:'otRate',loaninstallmentmonth:'loanInst',loaninstallment:'loanInst',securitydeductionmonth:'secMonthly',securitymonthly:'secMonthly',securitytarget:'secTarget',bankaccount:'bank',openingadvance:'openAdv',openingloan:'openLoan',openingsecurity:'openSec',statusactiveleft:'status',leftdate:'left',leftdateyyyymmdd:'left',iddonotedit:'id',remarks:'notes'};
+const empNorm=h=>String(h??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const EMP_KEYMAP=(()=>{const m={...EMP_ALIAS};EMP_XL.forEach(([k,l])=>{m[empNorm(l)]=k;m[empNorm(k)]=k});return m})();
+let empXlPlan=null;
+function empXlDownload(){
+  if(!xlsReady())return;
+  const X=XLSX,wb=X.utils.book_new();
+  const list=Object.values(ST).filter(s=>!s.off).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+  const aoa=[EMP_XL.map(c=>c[1]),...list.map(s=>EMP_XL.map(([k])=>{const v=s[k];return v==null?'':(EMP_NUM.includes(k)?+v:v)}))];
+  const ws=X.utils.aoa_to_sheet(aoa);
+  EMP_XL.forEach((c,i)=>{const a=X.utils.encode_cell({r:0,c:i});if(ws[a])ws[a].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:c[0]==='id'?'6B7280':'2563EB'}},alignment:{wrapText:true,vertical:'center'}}});
+  ws['!cols']=EMP_XL.map(([k])=>({wch:k==='id'?14:k==='addr'||k==='notes'?28:k==='name'||k==='father'?24:14}));ws['!rows']=[{hpt:34}];
+  X.utils.book_append_sheet(wb,ws,'Employees');
+  const ins=[['QMC employees — bulk update'],[''],['1. Edit the Employees sheet and upload it back from Payroll → Employees → Excel upload.'],['2. A row with an ID (or an existing Code) UPDATES that employee. A row with no ID and a new Code ADDS a new employee.'],['3. Name and Basic salary are required for new employees.'],['4. Empty cells are ignored on update (existing value is kept). To clear a value, use the Edit form.'],['5. Dates: YYYY-MM-DD (or real Excel dates). Status: active or left.'],['6. Do not edit the ID column. Do not rename the column headings.'],['7. Opening advance / loan / security change the employee balances — edit them only if you mean to.'],['8. You see a summary and confirm before anything is saved.']];
+  const w2=X.utils.aoa_to_sheet(ins);w2['!cols']=[{wch:110}];w2.A1.s={font:{bold:true,sz:14}};X.utils.book_append_sheet(wb,w2,'Instructions');
+  saveBook(wb,`QMC Employees ${todayISO()}.xlsx`);
+}
+function empXlDate(v){
+  if(v===''||v==null)return '';
+  if(typeof v==='number'&&isFinite(v)){const d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${pad(d.m)}-${pad(d.d)}`:null}
+  if(v instanceof Date)return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;
+  const t=String(v).trim();let m;
+  if(m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if(m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  return null;
+}
+async function empXlParse(file){
+  const box=$('empXlBox');box.hidden=false;box.innerHTML='Reading file…';empXlPlan=null;
+  if(!xlsReady()){box.hidden=true;return}
+  let rows;try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets.Employees||wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})}catch(e){box.innerHTML='<b>This file could not be read.</b> Upload the .xlsx downloaded from here.';return}
+  let hi=rows.findIndex(r=>r.some(c=>EMP_KEYMAP[empNorm(c)]==='name'));
+  if(hi<0){box.innerHTML='<b>Name column not found.</b> Use the file downloaded from the Excel download button.';return}
+  const cols=rows[hi].map(c=>EMP_KEYMAP[empNorm(c)]||null);
+  const byCode={};Object.values(ST).forEach(s=>{if(s.code)byCode[String(s.code).trim().toLowerCase()]=s});
+  const plan=[],errs=[],seen={};let same=0;
+  rows.slice(hi+1).forEach((r,ri)=>{
+    const line=hi+ri+2;if(r.every(c=>String(c).trim()===''))return;
+    const o={};cols.forEach((k,i)=>{if(!k)return;const v=typeof r[i]==='string'?r[i].trim():r[i];if(v===''||v==null)return;o[k]=v});
+    const bad=[];
+    const old=(o.id&&ST[String(o.id).trim()])||(o.code?byCode[String(o.code).trim().toLowerCase()]:null)||null;
+    if(o.id&&!ST[String(o.id).trim()]&&!old)bad.push('ID not found');
+    const d={};
+    for(const k of Object.keys(o)){if(k==='id')continue;let v=o[k];
+      if(EMP_NUM.includes(k)){const n=typeof v==='number'?v:parse(String(v));if(n===null||n<0){bad.push(`${k}: not a valid number`);continue}d[k]=n}
+      else if(k==='join'||k==='left'){const t=empXlDate(v);if(t===null){bad.push(`${k}: date must be YYYY-MM-DD`);continue}d[k]=t}
+      else if(k==='status'){const t=String(v).toLowerCase();d.status=/left|chh?or|resign|terminat/.test(t)?'left':/active|working|chal/.test(t)?'active':(bad.push('status: use active or left'),'')}
+      else d[k]=String(v).trim()}
+    if(d.cnic&&!/^\d{5}-?\d{7}-?\d$/.test(d.cnic))bad.push('CNIC must be 13 digits');
+    const doc={...(old||{status:'active'}),...d};
+    if(!old){if(!doc.name)bad.push('name required');if(doc.salary==null)bad.push('basic salary required')}
+    if(doc.status==='left'&&!doc.left)doc.left=todayISO();if(doc.status!=='left')delete doc.left;
+    const key=(doc.code||doc.name||'').toString().toLowerCase();if(key&&seen[key]&&!old)bad.push('duplicate row in file');seen[key]=1;
+    if(bad.length){errs.push(`Row ${line}${doc.name?' ('+doc.name+')':''}: ${bad.join('; ')}`);return}
+    const id=old?old.id:'s'+Date.now().toString(36)+plan.length;
+    const ch=old?Object.keys(d).filter(k=>String(old[k]??'')!==String(d[k]??'')||(k==='status'&&false)):[];
+    if(old&&!ch.length&&(doc.left||'')===(old.left||'')){same++;return}
+    plan.push({id,doc:{...doc,id,...(old?.off?{off:old.off}:{})},isNew:!old,ch});
+  });
+  empXlPlan=plan;const nNew=plan.filter(p=>p.isNew).length,nUp=plan.length-nNew;
+  box.innerHTML=`<b>${nUp} to update · ${nNew} new · ${same} unchanged · ${errs.length} with errors</b>`+
+    (plan.length?`<ul class="xlp">${plan.slice(0,12).map(p=>`<li>${p.isNew?'<em class="tag">New</em> ':'<em class="tag">Update</em> '}${esc(p.doc.name)}${p.ch.length?' — '+esc(p.ch.join(', ')):''}</li>`).join('')}${plan.length>12?`<li>… and ${plan.length-12} more</li>`:''}</ul>`:'')+
+    (errs.length?`<ul class="xlp bad">${errs.slice(0,10).map(e=>`<li>${esc(e)}</li>`).join('')}${errs.length>10?`<li>… and ${errs.length-10} more errors</li>`:''}</ul><p class="hint" style="margin:6px 0">Rows with errors are skipped; fix them and upload again.</p>`:'')+
+    `<div class="foot" style="margin-top:8px">${plan.length?'<button class="primary" type="button" id="empXlApply">Apply '+plan.length+' changes</button>':''}<button type="button" id="empXlCancel">Cancel</button></div>`;
+}
+function empXlApply(){
+  if(!empXlPlan||!empXlPlan.length||!role.admin||!ready)return;
+  let n=0,nw=0;empXlPlan.forEach(p=>{ST[p.id]=p.doc;write('staff/'+p.id,p.doc);n++;if(p.isNew)nw++});
+  audit('Employees bulk update (Excel)',`${n} employees · ${nw} new · ${n-nw} updated`);
+  empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value='';bump();renderPayroll();toast?.(`${n} employees saved`,'good');
+}
+$('empXl').onclick=empXlDownload;
+$('empXlPick').onclick=()=>$('empXlFile').click();
+$('empXlFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)empXlParse(f)});
+$('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlApply();if(e.target.id==='empXlCancel'){empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value=''}});
+
 $('empNew').onclick=()=>openEmp(null);$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});
