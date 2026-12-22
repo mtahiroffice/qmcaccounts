@@ -161,7 +161,7 @@ function txns(){
   if(memo.T)return memo.T;
   const T=[];
   for(const[d,en]of Object.entries(E))for(const k of['i','e'])for(const[id,v]of Object.entries(en[k]||{})){
-    const h=headById(k,id);if(!h||!+v)continue;const a=headAcc(h),m=headMoney(h),nt=en.nt?.[k+':'+id];
+    const h=headById(k,id);if(!h||!+v)continue;const a=headAcc(h),m=headMoney(h),nt=ntText(en,k,id);
     T.push({d,type:k,ref:k+':'+id,desc:h.name+(nt?' · '+nt:''),amt:+v,lines:k==='i'?[{a:m,dr:+v,cr:0},{a,dr:0,cr:+v}]:[{a,dr:+v,cr:0},{a:m,dr:0,cr:+v}]});
   }
   for(const j of Object.values(J)){const ls=(j.lines||[]).filter(l=>l.a&&(+l.dr||+l.cr)).map(l=>({a:l.a,dr:+l.dr||0,cr:+l.cr||0}));if(ls.length)T.push({d:j.date,type:'jv',ref:j.id,no:j.no,desc:j.narr||'',amt:r2(ls.reduce((t,l)=>t+l.dr,0)),lines:ls})}
@@ -227,7 +227,7 @@ function lbMark(){$('headLb').querySelectorAll('[role=option]').forEach(li=>li.s
 function closeLb(){$('headLb').hidden=true;$('headQ').setAttribute('aria-expanded','false')}
 function pickHead(x,focusAmt=true){
   sel=x.k+':'+x.h.id;$('headQ').value=`${x.no} · ${x.h.name}`;closeLb();headInfo();
-  const cur=+(E[date]?.[x.k]?.[x.h.id])||0;if(cur&&!$('amt').value)$('amt').value=cur.toLocaleString('en-US');$('narr').value=E[date]?.nt?.[sel]||'';
+  const cur=+(E[date]?.[x.k]?.[x.h.id])||0;const dw=x.k==='i'&&isDrw(x.h),mul=multiOn()&&!dw;edLine=-1;if(cur&&!mul&&!$('amt').value)$('amt').value=cur.toLocaleString('en-US');$('narr').value=mul?'':ntText(E[date],x.k,x.h.id);headInfo();
   if(x.k==='i'&&isDrw(x.h)){openDrPanel();return}
   closeDrPanel();
   if(focusAmt){$('amt').focus();$('amt').select()}
@@ -250,9 +250,11 @@ function drSave(){
   setEntry(date,k,id,v,br,$('narr').value);closeDrPanel();$('amt').value='';const nm=headById(k,id)?.name;setSel('');$('headQ').focus();
   $('headInfo').textContent=`${nm}: ${v?money(v)+' saved ('+Object.keys(br).length+' doctor entries)':'removed'}`;toast(`${nm}: ${v?money(v)+' saved':'removed'}`,'good');
 }
+var edLine=-1;
+const multiOn=()=>!!$('multi')?.checked;
 function setSel(v){
-  sel=v;if(!v){$('headQ').value='';$('narr').value='';closeDrPanel();headInfo();return}
-  $('narr').value=E[date]?.nt?.[v]||'';
+  sel=v;edLine=-1;if(!v){$('headQ').value='';$('narr').value='';closeDrPanel();headInfo();return}
+  {const[pk,pid]=v.split(':');$('narr').value=(pk==='i'&&isDrw(headById(pk,pid)))?ntText(E[date],pk,pid):''}
   const[k,id]=v.split(':');const list=H[k==='i'?'income':'expense'];const i=list.findIndex(h=>h.id===id);if(i<0)return;
   $('headQ').value=`${headNo(k,i)} · ${list[i].name}`;headInfo();
   if(k==='i'&&isDrw(list[i]))openDrPanel();else closeDrPanel();
@@ -263,14 +265,17 @@ function listHTML(k){
   const en=E[date]?.[k]||{},hs=H[k==='i'?'income':'expense'].filter(h=>en[h.id]);
   if(!hs.length)return '<li class="none">No entries yet</li>';
   const lk=isLocked(date)||!canWrite();
-  const brs=E[date]?.dr||{},nts=E[date]?.nt||{};
-  return hs.map(h=>`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${nts[k+':'+h.id]?`<span class="drs nar">${esc(nts[k+':'+h.id])}</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${esc(h.id)}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button><button type="button" data-ed="${k}:${esc(h.id)}"${lk?' disabled':''}>Edit</button><button type="button" data-del="${k}:${esc(h.id)}" aria-label="Delete"${lk?' disabled':''}>✕</button></li>`).join('');
+  const brs=E[date]?.dr||{},nts=E[date]?.nt||{},lns=E[date]?.ln||{};
+  return hs.map(h=>{const nk=k+':'+h.id,L=lns[nk],ei=esc(h.id);
+    let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
+    if(L)r+=L.map((x,i)=>`<li class="sub"><span>${i+1}. ${x.nt?esc(x.nt):'—'}</span><b>${money(x.v)}</b><i></i><button type="button" data-edl="${k}:${ei}:${i}"${lk?' disabled':''}>Edit</button><button type="button" data-dell="${k}:${ei}:${i}" aria-label="Delete entry"${lk?' disabled':''}>✕</button></li>`).join('');
+    return r}).join('');
 }
 function fillForm(){
   if(!date)return;
   $('incList').innerHTML=listHTML('i');$('expList').innerHTML=listHTML('e');
   const lk=isLocked(date),dis=!canWrite()||lk;
-  ['headQ','amt','narr','addBtn','calcBtn','clearDay'].forEach(i=>$(i).disabled=dis);
+  ['headQ','amt','narr','multi','addBtn','calcBtn','clearDay'].forEach(i=>$(i).disabled=dis);
   const d=pd(date);$('dayname').textContent=`${WD[d.getDay()]} · ${ymName(date.slice(0,7))}`;
   $('date').value=date;
   const c=CL[date];
@@ -290,28 +295,38 @@ function updateKpis(){
 function headInfo(){
   if(!sel){$('addBtn').textContent='Add';return}
   const[k,id]=sel.split(':'),cur=+(E[date]?.[k]?.[id])||0,h=headById(k,id);if(!h)return;
-  $('addBtn').textContent=cur?'Update':'Add';
+  const dw=k==='i'&&isDrw(h),mul=multiOn()&&!dw;
+  $('addBtn').textContent=edLine>=0?'Update':mul?'Add':cur?'Update':'Add';
   const a=acc(headAcc(h)),m=acc(headMoney(h));
-  $('headInfo').textContent=(k==='i'?`Dr ${m.name} · Cr ${a.name}`:`Dr ${a.name} · Cr ${m.name}`)+(cur?` · is din pehle se ${money(cur)} hai, naya amount us ki jagah aayega`:'');
+  $('headInfo').textContent=(k==='i'?`Dr ${m.name} · Cr ${a.name}`:`Dr ${a.name} · Cr ${m.name}`)+(edLine>=0?` · entry ${edLine+1} badal rahi hai`:cur?(mul?` · is din is head mein pehle se ${money(cur)} hai, nayi entry us mein jama hogi`:` · is din pehle se ${money(cur)} hai, naya amount us ki jagah aayega`):'');
 }
-function setEntry(d,k,id,v,br,nt){
+const getLines=(d,k,id)=>{const e=E[d],nk=k+':'+id;if(e?.ln?.[nk]?.length>1)return e.ln[nk].map(x=>({v:+x.v,nt:x.nt||''}));const v=+(e?.[k]?.[id])||0;return v?[{v,nt:e?.nt?.[nk]||''}]:[]};
+const ntText=(en,k,id)=>{const nk=k+':'+id;return en?.ln?.[nk]?.length>1?en.ln[nk].map(x=>x.nt).filter(Boolean).join('; '):(en?.nt?.[nk]||'')};
+function setLines(d,k,id,arr,br){
+  arr=arr.map(x=>({v:+x.v||0,nt:String(x.nt||'').trim().slice(0,200)})).filter(x=>x.v);
+  const v=r2(arr.reduce((s,x)=>s+x.v,0));
+  return arr.length>1?setEntry(d,k,id,v,br,'',arr):setEntry(d,k,id,v,br,arr[0]?.nt||'',[]);
+}
+function setEntry(d,k,id,v,br,nt,ln){
   if(isLocked(d)){status('Ye din band hai');return}
   const old=+(E[d]?.[k]?.[id])||0;const oldBr=JSON.stringify(E[d]?.dr?.[id]||null);
   const nk=k+':'+id,oldNt=E[d]?.nt?.[nk]||'',newNt=nt===undefined?oldNt:(v?String(nt).trim().slice(0,200):'');
-  if(old===v&&newNt===oldNt&&(br===undefined||JSON.stringify(v?br:null)===oldBr))return;
-  const en=E[d]?{i:{...E[d].i},e:{...E[d].e},dr:{...(E[d].dr||{})},nt:{...(E[d].nt||{})}}:{i:{},e:{},dr:{},nt:{}};
+  const oldLn=E[d]?.ln?.[nk]||null;const newLn=!v?null:ln===undefined?(oldLn&&old===v?oldLn:null):(ln.length>1?ln:null);
+  if(old===v&&newNt===oldNt&&JSON.stringify(newLn)===JSON.stringify(oldLn)&&(br===undefined||JSON.stringify(v?br:null)===oldBr))return;
+  const en=E[d]?{i:{...E[d].i},e:{...E[d].e},dr:{...(E[d].dr||{})},nt:{...(E[d].nt||{})},ln:{...(E[d].ln||{})}}:{i:{},e:{},dr:{},nt:{},ln:{}};
   if(v)en[k][id]=v;else delete en[k][id];
-  if(v&&newNt)en.nt[nk]=newNt;else delete en.nt[nk];
+  if(v&&newNt&&!newLn)en.nt[nk]=newNt;else delete en.nt[nk];
+  if(newLn)en.ln[nk]=newLn;else delete en.ln[nk];
   if(k==='i'){if(v&&br&&Object.keys(br).length)en.dr[id]=br;else if(!v||br!==undefined)delete en.dr[id]}
   if(!Object.keys(en.i).length&&!Object.keys(en.e).length)delete E[d];else E[d]=en;
   dirty.add(d);status('Saving…');bump();fillForm();renderSheet();
-  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}${newNt?' · '+newNt:''}`);
+  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}${newLn?' · '+newLn.length+' entries':''}${newNt?' · '+newNt:''}`);
   return flush(d);
 }
 function flush(d){
   if(!dirty.has(d))return Promise.resolve();
   const en=E[d];
-  return write('entries/'+d,en?{date:d,i:en.i,e:en.e,dr:en.dr||{},nt:en.nt||{},t:Date.now()}:null).then(()=>{dirty.delete(d);if(local)status('Saved in this browser')},()=>{});
+  return write('entries/'+d,en?{date:d,i:en.i,e:en.e,dr:en.dr||{},nt:en.nt||{},ln:en.ln||{},t:Date.now()}:null).then(()=>{dirty.delete(d);if(local)status('Saved in this browser')},()=>{});
 }
 function setDate(d){date=d;const ym=d.slice(0,7);if(ym!==month){month=ym;$('month').value=ym;renderSheet()}if(sel)headInfo();fillForm();if(!$('drPanel').hidden)openDrPanel();snap()}
 function renderSheet(){
@@ -794,13 +809,13 @@ function pdfReceipt(k,id){
   let yy=tbl(doc,y,['Particulars','Account','Amount (Rs)'],[[h.name,k==='i'?`Dr ${m.name} / Cr ${a.name}`:`Dr ${a.name} / Cr ${m.name}`,pm(v)]],{columnStyles:{2:{halign:'right'}}});
   doc.setFontSize(10);doc.text(`Amount in words: Rupees ${words(v)} only`,40,yy);yy+=16;
   doc.text(`${k==='i'?'Received in':'Paid from'}: ${m.name}`,40,yy);
-  {const nt=E[date]?.nt?.[k+':'+id];if(nt){yy+=16;const ls=doc.splitTextToSize('Narration: '+nt,W-80);doc.text(ls,40,yy);yy+=(ls.length-1)*12}}
+  {const L=E[date]?.ln?.[k+':'+id],nt=E[date]?.nt?.[k+':'+id];if(L?.length>1){L.forEach((x,i)=>{yy+=14;doc.text(`${i+1}) ${pm(x.v)}${x.nt?' - '+x.nt:''}`,40,yy,{maxWidth:W-80})});yy+=2}else if(nt){yy+=16;const ls=doc.splitTextToSize('Narration: '+nt,W-80);doc.text(ls,40,yy);yy+=(ls.length-1)*12}}
   signs(doc,W,yy+10,k==='i'?['Received by','Cashier','Approved by']:['Prepared by','Paid by','Receiver signature']);
   savePdf(doc,`${no}.pdf`);
 }
 function pdfDay(d){
   if(!pdfReady())return;
-  const en=E[d]||{i:{},e:{}},f=dayFigures(d),c=CL[d],nn=(k,id)=>en.nt?.[k+':'+id]?'\n'+en.nt[k+':'+id]:'';
+  const en=E[d]||{i:{},e:{}},f=dayFigures(d),c=CL[d],nn=(k,id)=>{const L=en.ln?.[k+':'+id];return L?.length>1?'\n'+L.map((x,i)=>`${i+1}) ${pm(x.v)}${x.nt?' - '+x.nt:''}`).join('\n'):(en.nt?.[k+':'+id]?'\n'+en.nt[k+':'+id]:'')};
   const{doc,W,y}=pdfDoc('DAILY CASH VOUCHER',longDate(d)+(c?' · CLOSED':''));
   const rI=H.income.filter(h=>+en.i?.[h.id]).map((h,i)=>[i+1,h.name+nn('i',h.id),acc(headMoney(h)).name,pm(en.i[h.id])]);
   const rE=H.expense.filter(h=>+en.e?.[h.id]).map((h,i)=>[i+1,h.name+nn('e',h.id),acc(headMoney(h)).name,pm(en.e[h.id])]);
@@ -1625,13 +1640,17 @@ $('headQ').addEventListener('keydown',e=>{
 $('headLb').addEventListener('mousedown',e=>{const li=e.target.closest('[data-i]');if(li){e.preventDefault();pickHead(lbItems[+li.dataset.i])}});
 $('headQ').addEventListener('blur',()=>setTimeout(closeLb,150));
 $('amt').addEventListener('input',()=>$('amt').classList.remove('bad'));
-$('amt').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('drPanel').hidden&&sel){e.preventDefault();if(parse($('amt').value)===null){$('amt').classList.add('bad');return}$('narr').focus()}});
+try{if(localStorage.getItem('qmc-multi')==='0')$('multi').checked=false}catch(e){}
+$('multi').addEventListener('change',()=>{try{localStorage.setItem('qmc-multi',$('multi').checked?'1':'0')}catch(e){}headInfo()});
+$('amt').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('drPanel').hidden&&sel){e.preventDefault();if(parse($('amt').value)===null){$('amt').classList.add('bad');return}$('narr').focus();$('narr').select()}});
 $('ef').addEventListener('submit',e=>{
   e.preventDefault();
   if(!sel){$('headInfo').textContent='Pehle head chunein.';$('headQ').focus();return}
   if(!$('drPanel').hidden){drSave();return}
   const v=parse($('amt').value);if(v===null){$('amt').classList.add('bad');$('amt').focus();return}
-  const[k,id]=sel.split(':');setEntry(date,k,id,v,undefined,$('narr').value);
+  const[k,id]=sel.split(':');{const nt=$('narr').value,dw=k==='i'&&isDrw(headById(k,id));
+    if(!dw&&(multiOn()||edLine>=0)){const arr=getLines(date,k,id);if(edLine>=0&&arr[edLine]){if(v)arr[edLine]={v,nt};else arr.splice(edLine,1)}else if(v)arr.push({v,nt});setLines(date,k,id,arr)}
+    else setEntry(date,k,id,v,undefined,nt,[])}
   $('amt').value='';setSel('');$('headQ').focus();
   $('headInfo').textContent=`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`;toast(`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`,'good');
 });
@@ -1654,7 +1673,9 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{
   const t=e.target;
-  const ed=t.closest('[data-ed]');if(ed){const[k,id]=ed.dataset.ed.split(':');setSel(ed.dataset.ed);if($('drPanel').hidden){$('amt').value=Number(E[date]?.[k]?.[id]||0).toLocaleString('en-US');$('amt').focus();$('amt').select()}}
+  const ed=t.closest('[data-ed]');if(ed){const[k,id]=ed.dataset.ed.split(':');setSel(ed.dataset.ed);if($('drPanel').hidden){edLine=0;const l0=getLines(date,k,id)[0];$('amt').value=Number(E[date]?.[k]?.[id]||0).toLocaleString('en-US');$('narr').value=l0?.nt||'';headInfo();$('amt').focus();$('amt').select()}}
+  const el=t.closest('[data-edl]');if(el){const[k,id,i]=el.dataset.edl.split(':');setSel(k+':'+id);const x=getLines(date,k,id)[+i];if(x){edLine=+i;$('amt').value=Number(x.v).toLocaleString('en-US');$('narr').value=x.nt||'';headInfo();$('amt').focus();$('amt').select()}}
+  const dll=t.closest('[data-dell]');if(dll){const[k,id,i]=dll.dataset.dell.split(':');const arr=getLines(date,k,id);arr.splice(+i,1);setLines(date,k,id,arr)}
   const dl=t.closest('[data-del]');if(dl){const[k,id]=dl.dataset.del.split(':');setEntry(date,k,id,0)}
   const rc=t.closest('[data-rcpt]');if(rc){const[k,id]=rc.dataset.rcpt.split(':');pdfReceipt(k,id)}
   const go=t.closest('[data-go]');if(go){setDate(go.dataset.go);window.scrollTo({top:0});$('headQ').focus()}
@@ -2231,7 +2252,7 @@ async function connect(){
   db.collection('audit').where('d','>=',addDays(todayISO(),-60)).onSnapshot(s=>{AU={};s.docs.forEach(x=>{const d=x.data();AU[x.id]={d:x.id,ev:[...(d.ev||[])]}});done('au')},fail);
   db.collection('entries').onSnapshot(s=>{
     const keep={};dirty.forEach(d=>keep[d]=E[d]);
-    E={};s.docs.forEach(x=>{const d=x.data();E[x.id]={i:{...(d.i||{})},e:{...(d.e||{})},dr:JSON.parse(JSON.stringify(d.dr||{})),nt:{...(d.nt||{})}}});
+    E={};s.docs.forEach(x=>{const d=x.data();E[x.id]={i:{...(d.i||{})},e:{...(d.e||{})},dr:JSON.parse(JSON.stringify(d.dr||{})),nt:{...(d.nt||{})},ln:JSON.parse(JSON.stringify(d.ln||{}))}});
     dirty.forEach(d=>{if(keep[d])E[d]=keep[d];else delete E[d]});
     done('e');
   },fail);
