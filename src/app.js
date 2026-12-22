@@ -267,7 +267,7 @@ function listHTML(k){
   const lk=isLocked(date)||!canWrite();
   const brs=E[date]?.dr||{},nts=E[date]?.nt||{},lns=E[date]?.ln||{};
   return hs.map(h=>{const nk=k+':'+h.id,L=lns[nk],ei=esc(h.id);
-    let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
+    let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).sort((p,q)=>(+q[1]||0)-(+p[1]||0)).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
     if(L)r+=L.map((x,i)=>`<li class="sub"><span>${i+1}. ${x.nt?esc(x.nt):'—'}</span><b>${money(x.v)}</b><i></i><button type="button" data-edl="${k}:${ei}:${i}"${lk?' disabled':''}>Edit</button><button type="button" data-dell="${k}:${ei}:${i}" aria-label="Delete entry"${lk?' disabled':''}>✕</button></li>`).join('');
     return r}).join('');
 }
@@ -320,7 +320,7 @@ function setEntry(d,k,id,v,br,nt,ln){
   if(k==='i'){if(v&&br&&Object.keys(br).length)en.dr[id]=br;else if(!v||br!==undefined)delete en.dr[id]}
   if(!Object.keys(en.i).length&&!Object.keys(en.e).length)delete E[d];else E[d]=en;
   dirty.add(d);status('Saving…');bump();fillForm();renderSheet();
-  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}${newLn?' · '+newLn.length+' entries':''}${newNt?' · '+newNt:''}`);
+  audit(v?(old?'Entry changed':'Entry added'):'Entry deleted',`${d} · ${headById(k,id)?.name}: ${old?money(old)+' → ':''}${v?money(v):'removed'}${v&&br?' ('+Object.entries(br).sort((p,q)=>(+q[1]||0)-(+p[1]||0)).map(([x,a])=>drName(x)+' '+money(a)).join(', ')+')':''}${newLn?' · '+newLn.length+' entries':''}${newNt?' · '+newNt:''}`);
   return flush(d);
 }
 function flush(d){
