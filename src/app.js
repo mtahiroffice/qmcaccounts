@@ -973,28 +973,30 @@ const saveChq=()=>write('books/cheques',BK.chq);
 const saveRec=()=>write('books/recon',BK.rec);
 const saveBud=()=>write('config/budget',BK.bud);
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const VT={pay:['PV','Payment voucher'],rcv:['RV','Receipt voucher'],contra:['CV','Contra voucher']};
+const VT={pay:['PV','Payment voucher'],rcv:['RV','Receipt voucher'],bpv:['BPV','Bank payment voucher'],brv:['BRV','Bank receipt voucher'],contra:['CV','Contra voucher']};
+const isRcvT=t=>t==='rcv'||t==='brv',isPayT=t=>t==='pay'||t==='bpv',isBankT=t=>t==='brv'||t==='bpv';
+const bankOpts=sel=>moneyList().filter(a=>a.id!=='cash').map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.name)}${a.number?' · '+esc(maskNo(a.number)):''}</option>`).join('');
 const isBankAcc=id=>{const a=C.accounts.find(x=>x.id===id);return !!a&&a.group==='Cash & bank'&&id!=='cash'};
 const moneyOpts=sel=>moneyList().map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.name)}${a.number?' · '+esc(maskNo(a.number)):''}</option>`).join('');
 const todayYm=()=>todayISO().slice(0,7);
 
 /* ---------- vouchers ---------- */
 let vt='pay',vs=null;
-function vNew(type){vt=type||vt;vs={id:'',no:'',date:date||todayISO(),a1:vt==='rcv'?'cash':'cash',a2:'',party:'',amt:'',chq:'',chqDate:'',narr:''};vDraw()}
+function vNew(type){vt=type||vt;vs={id:'',no:'',date:date||todayISO(),a1:isBankT(vt)?(moneyList().find(a=>a.id!=='cash')?.id||''):'cash',a2:'',party:'',amt:'',chq:'',chqDate:'',narr:''};vDraw()}
 function vNextNo(type,d){const y=d.slice(0,4),p=VT[type][0],re=new RegExp('^'+p+'-'+y+'-(\\d+)$');let m=0;for(const j of Object.values(J)){const x=re.exec(j.no||'');if(x)m=Math.max(m,+x[1])}return `${p}-${y}-${String(m+1).padStart(3,'0')}`}
 function vDraw(){
   if(!vs)vNew();
-  const t=vt,L={pay:['Paid from (cash / bank)','Paid to (expense / payable / asset account)'],rcv:['Received in (cash / bank)','Received from (income / receivable / capital account)'],contra:['Transfer from','Transfer to']}[t];
+  const t=vt,L={pay:['Paid from (cash / bank)','Paid to (expense / payable / asset account)'],rcv:['Received in (cash / bank)','Received from (income / receivable / capital account)'],bpv:['Paid from (bank account)','Paid to (expense / payable / asset account)'],brv:['Received in (bank account)','Received from (income / receivable / capital account)'],contra:['Transfer from','Transfer to']}[t];
   document.querySelectorAll('#vTabs [data-vt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.vt===t?'true':'false'));
   $('vTitle').textContent=vs.id?`Edit ${vs.no}`:VT[t][1];
   const a2opts=t==='contra'?moneyOpts(vs.a2):accOptions(vs.a2,a=>a.group!=='Cash & bank');
-  const bank=isBankAcc(vs.a1);
+  const bank=isBankAcc(vs.a1)||isBankT(t);
   $('vf').innerHTML=`<div class="vgrid">
     <label for="vDate">Date<input type="date" id="vDate" value="${esc(vs.date)}"></label>
     <label for="vNo">Voucher no.<input id="vNo" value="${esc(vs.no||vNextNo(t,vs.date))}" readonly></label>
-    <label for="vA1">${L[0]}<select id="vA1">${moneyOpts(vs.a1)}</select></label>
+    <label for="vA1">${L[0]}<select id="vA1">${isBankT(t)?bankOpts(vs.a1):moneyOpts(vs.a1)}</select></label>
     <label for="vA2">${L[1]}<select id="vA2"><option value="">— Account chunein —</option>${a2opts}</select></label>
-    ${t==='contra'?'':`<label for="vParty">${t==='pay'?'Payee (kis ko diya)':'Payer (kis se mila)'}<input id="vParty" value="${esc(vs.party)}" placeholder="Naam"></label>`}
+    ${t==='contra'?'':`<label for="vParty">${isPayT(t)?'Payee (kis ko diya)':'Payer (kis se mila)'}<input id="vParty" value="${esc(vs.party)}" placeholder="Naam"></label>`}
     <label for="vAmt">Amount (Rs)<input id="vAmt" inputmode="decimal" value="${esc(vs.amt)}" placeholder="0"><span class="words" id="vWords"></span></label>
     <div class="full vgrid" id="vChqRow" ${bank?'':'hidden'}>
       <label for="vChq">Cheque / transfer ref. no. <span class="hint">(register mein khud add hoga)</span><input id="vChq" value="${esc(vs.chq)}"></label>
@@ -1023,7 +1025,8 @@ function vSave(print){
   if(!canWrite())return msg('Aap ko likhne ki ijazat nahi.');
   vRead();const amt=parse(vs.amt),t=vt;
   if(!vs.date)return msg('Date chunein.');
-  if(!vs.a1)return msg('Cash / bank account chunein.');
+  if(!vs.a1)return msg(isBankT(t)?'Pehle Setup mein bank account add karein, phir chunein.':'Cash / bank account chunein.');
+  if(isBankT(t)&&!isBankAcc(vs.a1))return msg('Bank account chunein.');
   if(!vs.a2)return msg(t==='contra'?'Doosra account chunein.':'Account chunein.');
   if(vs.a1===vs.a2)return msg('Dono account ek jaise nahi ho sakte.');
   if(!amt||amt<=0)return msg('Amount sahi likhein.');
@@ -1031,13 +1034,13 @@ function vSave(print){
   const old=vs.id?J[vs.id]:null;if(old&&isLocked(old.date))return msg('Is voucher ka din band hai.');
   const id=vs.id||newId('jv'),no=old?.no||vNextNo(t,vs.date);
   const nm=vs.party.trim()||acc(vs.a2).name;
-  const narr=vs.narr.trim()||(t==='pay'?`Paid to ${nm}`:t==='rcv'?`Received from ${nm}`:`Transfer ${acc(vs.a1).name} → ${acc(vs.a2).name}`);
-  const lines=t==='rcv'?[{a:vs.a1,dr:amt,cr:0},{a:vs.a2,dr:0,cr:amt}]:[{a:vs.a2,dr:amt,cr:0},{a:vs.a1,dr:0,cr:amt}];
+  const narr=vs.narr.trim()||(isPayT(t)?`Paid to ${nm}`:isRcvT(t)?`Received from ${nm}`:`Transfer ${acc(vs.a1).name} → ${acc(vs.a2).name}`);
+  const lines=isRcvT(t)?[{a:vs.a1,dr:amt,cr:0},{a:vs.a2,dr:0,cr:amt}]:[{a:vs.a2,dr:amt,cr:0},{a:vs.a1,dr:0,cr:amt}];
   const doc={id,no,date:vs.date,narr,lines,t:Date.now(),by:role.id||'',vt:t,party:vs.party.trim(),from:vs.a1,to:vs.a2,...(vs.chq.trim()&&isBankAcc(vs.a1)?{chq:vs.chq.trim(),chqDate:vs.chqDate||vs.date}:{})};
   const isNew=!vs.id;J[id]=doc;write('jv/'+id,doc);
   /* cheque register link */
   const list=BK.chq.list,ix=list.findIndex(x=>x.vch===id);
-  if(doc.chq){const row={id:ix>=0?list[ix].id:newId('ch'),vch:id,type:t==='rcv'?'received':'issued',no:doc.chq,date:doc.chqDate,bank:vs.a1,party:vs.party.trim()||acc(vs.a2).name,amount:amt,status:ix>=0?list[ix].status:'pending',...(ix>=0&&list[ix].clearedOn?{clearedOn:list[ix].clearedOn}:{}),note:narr};if(ix>=0)list[ix]=row;else list.push(row);saveChq()}
+  if(doc.chq){const row={id:ix>=0?list[ix].id:newId('ch'),vch:id,type:isRcvT(t)?'received':'issued',no:doc.chq,date:doc.chqDate,bank:vs.a1,party:vs.party.trim()||acc(vs.a2).name,amount:amt,status:ix>=0?list[ix].status:'pending',...(ix>=0&&list[ix].clearedOn?{clearedOn:list[ix].clearedOn}:{}),note:narr};if(ix>=0)list[ix]=row;else list.push(row);saveChq()}
   else if(ix>=0){list.splice(ix,1);saveChq()}
   audit(isNew?'Voucher added':'Voucher changed',`${no} · ${shortDate(doc.date)} · ${money(amt)} · ${narr}`);
   toast(`${no} saved — ${money(amt)}`,'good');
@@ -1051,11 +1054,11 @@ function pdfVoucher(id){
   const{doc,W,y}=pdfDoc(VT[t]?VT[t][1].toUpperCase():'VOUCHER',`No. ${j.no||''} · ${shortDate(j.date)}`);
   let yy=tbl(doc,y,['Code','Account','Debit','Credit'],[...j.lines.map(l=>[acc(l.a).code,acc(l.a).name,+l.dr?pm(l.dr):'',+l.cr?pm(l.cr):'']),[{content:'Total',colSpan:2,styles:{fontStyle:'bold'}},{content:pm(amt),styles:{fontStyle:'bold'}},{content:pm(amt),styles:{fontStyle:'bold'}}]],{columnStyles:{0:{cellWidth:50},2:{halign:'right'},3:{halign:'right'}}});
   doc.setFontSize(10);
-  if(j.party){doc.text(`${t==='rcv'?'Received from':'Paid to'}: ${j.party}`,40,yy);yy+=16}
+  if(j.party){doc.text(`${isRcvT(t)?'Received from':'Paid to'}: ${j.party}`,40,yy);yy+=16}
   if(j.chq){doc.text(`Cheque / ref. no.: ${j.chq}   Date: ${shortDate(j.chqDate||j.date)}   Bank: ${acc(j.from).name}`,40,yy,{maxWidth:W-80});yy+=16}
   doc.text('Narration: '+(j.narr||'-'),40,yy,{maxWidth:W-80});yy+=20;
   doc.text(`Amount in words: Rupees ${words(amt)} only`,40,yy,{maxWidth:W-80});
-  signs(doc,W,yy,t==='rcv'?['Received by','Cashier','Approved by']:t==='pay'?['Prepared by','Approved by','Receiver signature']:['Prepared by','Checked by','Approved by']);
+  signs(doc,W,yy,isRcvT(t)?[isBankT(t)?'Prepared by':'Received by',isBankT(t)?'Accounts officer':'Cashier','Approved by']:isPayT(t)?['Prepared by','Approved by','Receiver signature']:['Prepared by','Checked by','Approved by']);
   savePdf(doc,`${j.no||'Voucher'}.pdf`);
 }
 function renderVouchers(){
@@ -1063,7 +1066,7 @@ function renderVouchers(){
   const list=Object.values(J).filter(j=>j.vt&&j.date>=P.from&&j.date<=P.to&&(!f||j.vt===f)&&(!q||[j.no,j.narr,j.party,j.chq].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.no||'')>(a.no||'')?1:-1);
   const sum=t=>r2(Object.values(J).filter(j=>j.vt===t&&j.date>=P.from&&j.date<=P.to).reduce((s,j)=>s+(j.lines||[]).reduce((x,l)=>x+(+l.dr||0),0),0)),cnt=t=>Object.values(J).filter(j=>j.vt===t&&j.date>=P.from&&j.date<=P.to).length;
   $('vSub').textContent=perText();
-  $('vStats').innerHTML=[['pay','Payments','var(--s2)'],['rcv','Receipts','var(--s1)'],['contra','Transfers','var(--g)']].map(([t,l,c])=>`<div class="stat" style="border-top:3px solid ${c}"><span>${l}</span><b>${money(sum(t))}</b><small>${cnt(t)} vouchers</small></div>`).join('');
+  $('vStats').innerHTML=[['pay','Payments','var(--s2)'],['rcv','Receipts','var(--s1)'],['bpv','Bank payments','var(--s2)'],['brv','Bank receipts','var(--s1)'],['contra','Transfers','var(--g)']].map(([t,l,c])=>`<div class="stat" style="border-top:3px solid ${c}"><span>${l}</span><b>${money(sum(t))}</b><small>${cnt(t)} vouchers</small></div>`).join('');
   $('vList').tBodies[0].innerHTML=list.map(j=>{const amt=(j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0),lk=isLocked(j.date);
     return `<tr><td>${esc(shortDate(j.date))}${lk?' <span class="hint">· closed</span>':''}</td><td>${esc(j.no||'')}</td><td class="l"><span class="pill ${j.vt}">${esc((VT[j.vt]||['',''])[1].replace(' voucher',''))}</span></td><td class="l">${j.party?`<b>${esc(j.party)}</b><br>`:''}<span class="dim">${esc(j.narr||'')}</span></td><td class="l">${(j.lines||[]).map(l=>`${+l.dr?'Dr':'Cr'} ${esc(acc(l.a).name)}`).join('<br>')}</td><td>${j.chq?esc(j.chq):''}</td><td>${money(amt)}</td><td><button data-vpdf="${esc(j.id)}">PDF</button> <button data-vedit="${esc(j.id)}"${lk||!canWrite()?' disabled':''}>Edit</button> <button data-vdel="${esc(j.id)}"${lk||!role.admin?' disabled':''}>Delete</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Is period mein koi voucher nahi.</td></tr>';
 }
@@ -2096,7 +2099,7 @@ function cmdBuild(q){
   const s=q.trim().toLowerCase(),w=s.split(/\s+/).filter(Boolean),hit=t=>w.every(x=>t.toLowerCase().includes(x));const out=[];
   const d=cmdDate(s);if(d)out.push({g:'Date',k:'date',t:'Open '+longDate(d),sub:'Daily entry',run:()=>{location.hash='entry';setDate(d)}});
   CMD_VIEWS.forEach(([v,n])=>{if(isViewer()&&!VIEWER_V.has(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
-  const acts=[['Naya payment voucher',()=>{location.hash='vouchers';vNew('pay')}],['Naya receipt voucher',()=>{location.hash='vouchers';vNew('rcv')}],['Bank reconciliation',()=>{location.hash='banking';bkTab='rec';renderBanking(1)}],['Cheque register',()=>{location.hash='banking';bkTab='chq';renderBanking(1)}],['Budget vs actual',()=>{location.hash='analysis';anTab='budget';renderAnalysis(1)}],['Logout (data safe)',()=>document.querySelector('[data-logout]').click()],['Nayi entry (aaj)',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}],['Naya journal voucher',()=>{location.hash='journal';jvNew()}],['Aaj ka din band karein',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{if(!isLocked(todayISO()))openClose()},50)}],['Day voucher PDF (aaj)',()=>pdfDay(todayISO())],['Monthly closing Excel',()=>$('xlsMonth').click()],['Accounts Excel',()=>$('xlsAcc').click()],['Database download',()=>$('dbDown')?.click()]];
+  const acts=[['Naya payment voucher',()=>{location.hash='vouchers';vNew('pay')}],['Naya receipt voucher',()=>{location.hash='vouchers';vNew('rcv')}],['Naya bank payment voucher',()=>{location.hash='vouchers';vNew('bpv')}],['Naya bank receipt voucher',()=>{location.hash='vouchers';vNew('brv')}],['Bank reconciliation',()=>{location.hash='banking';bkTab='rec';renderBanking(1)}],['Cheque register',()=>{location.hash='banking';bkTab='chq';renderBanking(1)}],['Budget vs actual',()=>{location.hash='analysis';anTab='budget';renderAnalysis(1)}],['Logout (data safe)',()=>document.querySelector('[data-logout]').click()],['Nayi entry (aaj)',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}],['Naya journal voucher',()=>{location.hash='journal';jvNew()}],['Aaj ka din band karein',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{if(!isLocked(todayISO()))openClose()},50)}],['Day voucher PDF (aaj)',()=>pdfDay(todayISO())],['Monthly closing Excel',()=>$('xlsMonth').click()],['Accounts Excel',()=>$('xlsAcc').click()],['Database download',()=>$('dbDown')?.click()]];
   if(!isViewer())acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
   if(s&&!isViewer()){
     [...H.income.map((h,i)=>['i',h,i]),...H.expense.map((h,i)=>['e',h,i])].forEach(([k,h,i])=>{if(h.off)return;const no=headNo(k,i);if(hit(h.name)||String(no)===s)out.push({g:'Heads (aaj ki entry)',k:'head',t:`${no} · ${h.name}`,sub:k==='i'?'Income':'Expense',run:()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{setSel(k+':'+h.id);if($('drPanel')?.hidden!==false){$('amt').focus()}},60)}})});
