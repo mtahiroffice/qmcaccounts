@@ -789,9 +789,13 @@ function signs(doc,W,y,labels=['Prepared by','Checked by','Approved by']){
   labels.forEach((l,i)=>{const x=40+i*w;doc.line(x+8,y,x+w-16,y);doc.text(l,x+8,y+12)});
   doc.setTextColor(0);
 }
+const curUser=()=>{try{return(typeof appUser!=='undefined'&&appUser&&appUser.name)||(role&&role.name)||''}catch(e){return ''}};
+const REPV=['rephub','analysis','doctors','ledger','trial','pnl','balance','reports'];
+function repUserFoot(){const n=curUser();REPV.forEach(v=>{const s=$('v-'+v);if(!s)return;let f=s.querySelector(':scope>.rUser');if(!f){f=document.createElement('div');f.className='rUser';s.appendChild(f)}
+  f.innerHTML=n?`<b>Viewed by</b> <span>${esc(n)}</span> · <span>${new Date().toLocaleString('en-GB')}</span>`:''})}
 async function savePdf(doc,name){
   {const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),now=new Date().toLocaleString('en-GB');
-    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);doc.text('Generated '+now+' · QMC accounts',40,Hh-22);doc.text(`Page ${i} of ${n}`,W-40,Hh-22,{align:'right'});
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);doc.text('Generated '+now+' · QMC accounts'+(curUser()?' · '+trAny('Saved by')+': '+curUser():''),40,Hh-22);doc.text(`Page ${i} of ${n}`,W-40,Hh-22,{align:'right'});
       if(i>1&&doc._run){doc.text((doc._org||'')+' · '+(doc._t||''),40,26);doc.setDrawColor(225);doc.line(40,32,W-40,32)}}
     doc.setTextColor(0)}
   const blob=doc.output('blob');
@@ -933,7 +937,7 @@ function tableSheet(title,sub,header,rows,widths){
   ws[A(0,0)]={t:'s',v:title,s:{font:{bold:true,sz:16}}};ws[A(1,0)]={t:'s',v:sub,s:{font:{italic:true,color:{rgb:'5A6168'}}}};
   header.forEach((h,c)=>ws[A(3,c)]={t:'s',v:h,s:{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'2563EB'}},border:BR,alignment:{horizontal:c?'center':'left',vertical:'center',wrapText:true}}});
   rows.forEach((row,i)=>{const r=4+i,kind=row.kind||'';(row.cells||row).forEach((v,c)=>{const s={border:BR};if(kind==='grp'){s.font={bold:true};s.fill={fgColor:{rgb:'EAF1FD'}}}if(kind==='tot'){s.font={bold:true};s.border={...BR,top:{style:'medium',color:{rgb:'000000'}}}}if(typeof v==='number'){s.numFmt=NUM;ws[A(r,c)]={t:'n',v:r2(v),s}}else ws[A(r,c)]={t:'s',v:v??'',s}})});
-  const lr=4+Math.max(rows.length,1);ws[A(lr+1,0)]={t:'s',v:'Generated '+new Date().toLocaleString('en-GB')+' · QMC accounts',s:{font:{italic:true,sz:9,color:{rgb:'8A9096'}}}};
+  const lr=4+Math.max(rows.length,1);ws[A(lr+1,0)]={t:'s',v:'Generated '+new Date().toLocaleString('en-GB')+' · QMC accounts'+(curUser()?' · '+trAny('Saved by')+': '+curUser():''),s:{font:{italic:true,sz:9,color:{rgb:'8A9096'}}}};
   ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:lr+1,c:header.length-1}});ws['!cols']=widths.map(w=>({wch:w}));ws['!rows']=[{hpt:24},{},{},{hpt:22}];ws['!autofilter']={ref:X.utils.encode_range({s:{r:3,c:0},e:{r:3+Math.max(rows.length,1),c:header.length-1}})};ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:Math.max(header.length-1,1)}},{s:{r:1,c:0},e:{r:1,c:Math.max(header.length-1,1)}}];return ws;
 }
 function accountsBook(){
@@ -1620,7 +1624,7 @@ function showView(){
   if(view==='journal'){if(!jv)jvNew();else drawJv()}
   if(view==='setup')renderSetup();
   if(view==='vouchers'){vs?vDraw():vNew()}
-  renderView();
+  renderView();repUserFoot();
 }
 addEventListener('hashchange',()=>{showView();snap()});
 
