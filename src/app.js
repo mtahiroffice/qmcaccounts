@@ -141,6 +141,7 @@ function prCalc(ym){
     const att=p.att?.[s.id];let cnt=attCounts(att,dim),paidDays,earned,legacy=false;
     if(!att&&r.absent!=null){legacy=true;paidDays=dim-(+r.absent||0);earned=r2(basic-basic/30*(+r.absent||0))}
     else{paidDays=cnt.P+cnt.L+cnt.O+cnt.H*0.5;earned=r2(perDay*paidDays)}
+    const paidManual=r.paidDays!=null;if(paidManual){paidDays=+r.paidDays||0;earned=r2(perDay*paidDays);legacy=false}
     const extraDays=r.extraDays!=null?+r.extraDays:(legacy?0:cnt.X),extraAmt=r2(perDay*extraDays);
     const otRate=r.otRate!=null?+r.otRate:(+s.otRate||r2(perDay/8)),otHours=+r.otHours||0;
     const otAmt=r.otHours==null&&r.ot!=null?+r.ot:r2(otHours*otRate);
@@ -150,7 +151,7 @@ function prCalc(ym){
     const sec=dv('sec',Math.max(0,Math.min(+s.secMonthly||0,s.secTarget?(+s.secTarget-bal.sec):Infinity)));
     const fine=+r.fine||0,other=+r.other||0;
     const gross=r2(earned+extraAmt+otAmt+bonus),ded=r2(adv+loan+sec+fine+other),net=r2(gross-ded);
-    rows.push({s,basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,fine,other,gross,ded,net,bal,mb,legacy,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
+    rows.push({s,basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
       after:{adv:r2(bal.adv-adv),loan:r2(bal.loan-loan),sec:r2(bal.sec+sec)}});
   });
   const t=k=>r2(rows.reduce((x,r)=>x+(+r[k]||0),0));
@@ -450,8 +451,9 @@ function renderPayroll_(){
 }
 function renderPrSheet(c){
   const posted=!!c.p.posted,ed=role.admin&&ready&&!posted;
+  const inpP=r=>`<input data-pr="${esc(r.s.id)}" data-f="paidDays" inputmode="decimal" value="${r.paidManual?esc(r.paidDays):''}" placeholder="manual" title="Paid days manually (haazri ki jagah)"${ed?'':' disabled'} aria-label="Paid days manual ${esc(r.s.name)}">`;
   const inp=(r,f,v)=>`<input data-pr="${esc(r.s.id)}" data-f="${f}" inputmode="decimal" value="${v?esc(v):''}"${ed?'':' disabled'} aria-label="${f} ${esc(r.s.name)}">`;
-  $('prT').tBodies[0].innerHTML=c.rows.map(r=>`<tr><td class="l nm"><b>${esc(r.s.name)}</b><span class="pdays">${esc(r.s.des||'')}${r.s.code?' · '+esc(r.s.code):''}</span></td><td>${money(r.basic)}</td><td>${r.legacy?money(r.paidDays):`${r.paidDays}/${r.dim}`}<span class="pdays">${r.legacy?'(purana hisaab)':`P${r.cnt.P} A${r.cnt.A} L${r.cnt.L} H${r.cnt.H} O${r.cnt.O}${r.unmarked?` · <span class="neg">${r.unmarked} khali</span>`:''}`}</span></td><td>${money(r.earned)}</td><td>${inp(r,'extraDays',r.extraDays)}<span class="pdays">${r.extraAmt?money(r.extraAmt):'@ '+money(r.perDay)+'/din'}${!r.legacy&&r.cnt.X&&!r.extraManual?' · haazri se':''}</span></td><td>${inp(r,'otHours',r.otHours)}<span class="pdays">@ ${money(r.otRate)}</span></td><td>${r.otAmt?money(r.otAmt):''}</td><td>${inp(r,'bonus',r.bonus)}</td><td><b>${money(r.gross)}</b></td><td>${inp(r,'loan',r.loan)}<span class="pdays">${balTip(r.mb.open.loan,r.mb.given.loan)} → ${money(r.after.loan)}</span></td><td>${inp(r,'adv',r.adv)}<span class="pdays">${balTip(r.mb.open.adv,r.mb.given.adv)} → ${money(r.after.adv)}</span></td><td>${inp(r,'sec',r.sec)}<span class="pdays">${balTip(r.mb.open.sec,r.mb.given.secIn-r.mb.given.secOut)} → ${money(r.after.sec)}</span></td><td>${inp(r,'fine',r.fine)}</td><td>${inp(r,'other',r.other)}</td><td><b class="${r.net<0?'neg':''}">${money(r.net)}</b></td></tr>`).join('')||'<tr><td colspan="15" class="empty">Is mahine koi active employee nahi.</td></tr>';
+  $('prT').tBodies[0].innerHTML=c.rows.map(r=>`<tr><td class="l nm"><b>${esc(r.s.name)}</b><span class="pdays">${esc(r.s.des||'')}${r.s.code?' · '+esc(r.s.code):''}</span></td><td>${money(r.basic)}</td><td>${r.legacy?money(r.paidDays):`${r.paidDays}/${r.dim}`}<span class="pdays">${r.legacy?'(purana hisaab)':`P${r.cnt.P} A${r.cnt.A} L${r.cnt.L} H${r.cnt.H} O${r.cnt.O}${r.unmarked?` · <span class="neg">${r.unmarked} khali</span>`:''}`}</span>${inpP(r)}${r.paidManual?'<span class="pdays">manual days</span>':''}</td><td>${money(r.earned)}</td><td>${inp(r,'extraDays',r.extraDays)}<span class="pdays">${r.extraAmt?money(r.extraAmt):'@ '+money(r.perDay)+'/din'}${!r.legacy&&r.cnt.X&&!r.extraManual?' · haazri se':''}</span></td><td>${inp(r,'otHours',r.otHours)}<span class="pdays">@ ${money(r.otRate)}</span></td><td>${r.otAmt?money(r.otAmt):''}</td><td>${inp(r,'bonus',r.bonus)}</td><td><b>${money(r.gross)}</b></td><td>${inp(r,'loan',r.loan)}<span class="pdays">${balTip(r.mb.open.loan,r.mb.given.loan)} → ${money(r.after.loan)}</span></td><td>${inp(r,'adv',r.adv)}<span class="pdays">${balTip(r.mb.open.adv,r.mb.given.adv)} → ${money(r.after.adv)}</span></td><td>${inp(r,'sec',r.sec)}<span class="pdays">${balTip(r.mb.open.sec,r.mb.given.secIn-r.mb.given.secOut)} → ${money(r.after.sec)}</span></td><td>${inp(r,'fine',r.fine)}</td><td>${inp(r,'other',r.other)}</td><td><b class="${r.net<0?'neg':''}">${money(r.net)}</b></td></tr>`).join('')||'<tr><td colspan="15" class="empty">Is mahine koi active employee nahi.</td></tr>';
   $('prT').tFoot.innerHTML=`<tr><td>Total (${c.rows.length})</td><td>${money(c.basic)}</td><td></td><td>${money(c.earned)}</td><td>${money(c.extraAmt)}</td><td>${c.otHours||''}</td><td>${money(c.otAmt)}</td><td>${money(c.bonus)}</td><td>${money(c.gross)}</td><td>${money(c.loan)}</td><td>${money(c.adv)}</td><td>${money(c.sec)}</td><td>${money(c.fine)}</td><td>${money(c.other)}</td><td>${money(c.net)}</td></tr>`;
   $('prPost').textContent=posted?'Unpost (edit)':'Post payroll';$('prPost').disabled=!role.admin||!ready||isLocked(monthEnd(prYm));
 }
@@ -1748,7 +1750,7 @@ $('jvSave').onclick=jvSave;$('jvCancel').onclick=()=>{jvNew();$('jvMsg').textCon
 /* payroll */
 $('prMonth').addEventListener('change',e=>{if(e.target.value){prYm=e.target.value;renderPayroll()}});
 $('prVia').addEventListener('change',e=>{PR[prYm]={...(PR[prYm]||{ym:prYm,rows:{}}),via:e.target.value};savePayroll()});
-$('prT').addEventListener('change',e=>{const t=e.target;if(!t.dataset.pr)return;const v=parse(t.value);if(v===null||v<0){t.classList.add('bad');return}t.classList.remove('bad');const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const rows={...(p.rows||{})};const rr={...(rows[t.dataset.pr]||{})};if(t.value.trim()==='')delete rr[t.dataset.f];else rr[t.dataset.f]=v;rows[t.dataset.pr]=rr;PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()});
+$('prT').addEventListener('change',e=>{const t=e.target;if(!t.dataset.pr)return;const v=parse(t.value);if(v===null||v<0){t.classList.add('bad');return}if(t.dataset.f==='paidDays'&&v>days(prYm).length){t.classList.add('bad');return}t.classList.remove('bad');const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const rows={...(p.rows||{})};const rr={...(rows[t.dataset.pr]||{})};if(t.value.trim()==='')delete rr[t.dataset.f];else rr[t.dataset.f]=v;rows[t.dataset.pr]=rr;PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()});
 $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCalc(prYm);if(!p.posted&&!c.rows.length)return;
   const msg=t=>{$('prMsg').textContent=t};
   if(!p.posted){
@@ -1761,7 +1763,7 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
     if(unm.length&&!$('prPost').dataset.c){$('prPost').dataset.c=1;$('prPost').textContent='Phir bhi post karein';setTimeout(()=>{delete $('prPost').dataset.c;renderPayroll()},5000);return msg(`${unm.map(r=>r.s.name).join(', ')}: haazri mein khali din hain (un ki tankhwah nahi banegi). Yaqeen hai to dobara dabayein.`)}
   }
   delete $('prPost').dataset.c;
-  const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,fine:r.fine,other:r.other,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
+  const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,...(r.paidManual?{paidDays:r.paidDays}:{}),extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,fine:r.fine,other:r.other,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
   PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
 $('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
 $('stSel').addEventListener('change',renderStmt);
