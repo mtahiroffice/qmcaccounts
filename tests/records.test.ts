@@ -99,14 +99,16 @@ test("hr manager role: writes only hr + audit, reads everything", async () => {
   await a.mutation(fn("set"), { path: "audit/2026-12-23", data: { l: [] } });
   await a.mutation(fn("remove"), { path: "hr/h1" });
   await a.mutation(fn("set"), { path: "hr/h2", data: { no: "x" } });
-  await expect(a.mutation(fn("set"), { path: "staff/s1", data: { name: "Hacked" } })).rejects.toThrow();
+  await a.mutation(fn("set"), { path: "staff/s1", data: { name: "Ali Raza" } });
+  expect((await a.query(fn("get"), { path: "staff/s1" })).data.name).toBe("Ali Raza");
   await a.mutation(fn("set"), { path: "staff/new1", data: { name: "New Hire", salary: 50000 } });
   expect((await a.query(fn("get"), { path: "staff/new1" })).data.name).toBe("New Hire");
-  await expect(a.mutation(fn("set"), { path: "staff/new1", data: { name: "Changed" } })).rejects.toThrow();
+  await a.mutation(fn("set"), { path: "staff/new1", data: { name: "Changed" } });
+  expect((await a.query(fn("get"), { path: "staff/new1" })).data.name).toBe("Changed");
   await expect(a.mutation(fn("set"), { path: "entries/2026-12-23", data: { date: "2026-12-23", i: {}, e: {} } })).rejects.toThrow();
   await expect(a.mutation(fn("set"), { path: "payroll/2026-12", data: { rows: {} } })).rejects.toThrow();
   await expect(a.mutation(fn("remove"), { path: "staff/s1" })).rejects.toThrow();
-  expect((await a.query(fn("get"), { path: "staff/s1" })).data.name).toBe("Ali");
+  expect((await a.query(fn("get"), { path: "staff/s1" })).data.name).toBe("Ali Raza");
   for (const r of ["accountant", "viewer"]) {
     const x = await mk(r);
     await expect(x.mutation(fn("set"), { path: "hr/h9", data: { no: "z" } })).rejects.toThrow();

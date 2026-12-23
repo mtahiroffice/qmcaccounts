@@ -74,7 +74,6 @@ export const set = mutation({
   handler: async (ctx, { path, data }) => {
     const { coll, key } = parsePath(path);
     const me = await requireRole(ctx, coll === "hr" || coll === "audit" || coll === "staff" ? "hr" : "accountant");
-    if (coll === "staff" && me.role === "hr" && (await findRecord(ctx, coll, key)) !== null) forbidden("HR manager can add new employees only");
     if (coll === "hr" && me.role !== "hr" && !atLeast(me.role, "admin")) forbidden("HR records can be changed only by HR manager or admin");
     if (typeof data !== "object" || data === null || Array.isArray(data)) forbidden("Record must be an object");
     const admin = atLeast(me.role, "admin") || (me.role === "hr" && (coll === "hr" || coll === "audit"));

@@ -2018,10 +2018,10 @@ function attSet(sid,d,ch){
   clearTimeout(attTimer);attTimer=setTimeout(()=>{savePayroll();$('attMsg').textContent='Saved'},600);$('attMsg').textContent='Saving…';
 }
 function renderEmp(){
-  const showLeft=$('empShowLeft').checked,ad=payOk()&&ready;
+  const showLeft=$('empShowLeft').checked,ad=empOk()&&ready;
   const list=Object.values(ST).filter(s=>showLeft||(!s.off&&s.status!=='left')).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
-  $('empNew').disabled=!((ad||(curRole()==='hr'&&ready)));$('empXlPick').disabled=!ad;
+  $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
 }
 const EMP_NUM=['salary','otRate','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
@@ -2033,7 +2033,6 @@ function openEmp(id){
 function saveEmp(e){
   e.preventDefault();const f=$('empF'),o={};
   for(const el of f.elements){if(!el.name)continue;const v=el.value.trim();if(EMP_NUM.includes(el.name)){if(v===''){continue}const n=parse(v);if(n===null){$('empMsg').textContent=`"${el.closest('label').firstChild.textContent.trim()}" sahi number nahi.`;el.focus();return}o[el.name]=n}else if(v)o[el.name]=v}
-  if(curRole()==='hr'&&!payOk()&&empEdit){$('empMsg').textContent='HR manager can add new employees only.';return}
   if(!o.name){$('empMsg').textContent='Naam zaroori hai.';return}
   if(!o.salary&&o.salary!==0){$('empMsg').textContent='Basic salary likhein.';return}
   if(o.cnic&&!/^\d{5}-?\d{7}-?\d$/.test(o.cnic)){$('empMsg').textContent='CNIC 13 hindsay hona chahiye (35202-1234567-1).';return}
@@ -3634,7 +3633,7 @@ async function empXlParse(file){
     `<div class="foot" style="margin-top:8px">${plan.length?'<button class="primary" type="button" id="empXlApply">Apply '+plan.length+' changes</button>':''}<button type="button" id="empXlCancel">Cancel</button></div>`;
 }
 function empXlApply(){
-  if(!empXlPlan||!empXlPlan.length||!payOk()||!ready)return;
+  if(!empXlPlan||!empXlPlan.length||!empOk()||!ready)return;
   let n=0,nw=0;empXlPlan.forEach(p=>{ST[p.id]=p.doc;write('staff/'+p.id,p.doc);n++;if(p.isNew)nw++});
   audit('Employees bulk update (Excel)',`${n} employees · ${nw} new · ${n-nw} updated`);
   empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value='';bump();renderPayroll();toast?.(`${n} employees saved`,'good');
@@ -4056,7 +4055,7 @@ const ROLE_INFO={
  director:{can:['All dashboards and financial reports (view only)','Payroll, employees and doctors (view only)','HR module: issued records and all HR reports (view only)','PDF and Excel downloads of every report'],no:['Any entry, voucher, payroll or HR change','Setup, users and database backup']},
  manager:{can:['Daily entry, vouchers, banking, attendance and day close','All financial reports','HR issued records and HR reports (view only)'],no:['Payroll posting and employee / doctor master changes','Issuing HR letters','Setup, users and database backup']},
  accounts_manager:{can:['Daily entry, vouchers, banking and day close','Payroll: attendance, posting, advances and loans','Employees and doctors master data (including Excel bulk update)','All financial reports and HR reports (view only)'],no:['Issuing HR letters','Setup, users and database backup']},
- hr:{can:['HR & letters: offer, joining, resignation, termination, warning and all other forms','Issued-records register with PDF reprint','All HR reports (directory, headcount, joiners/leavers, probation, attendance, registers) with PDF and Excel','Employees list (view only) and adding new employees','Reports centre (HR reports only)'],no:['Accounts, vouchers, daily entry, salary sheets and payroll posting','Doctors, and changing existing employee records, setup, users and database backup']},
+ hr:{can:['HR & letters: offer, joining, resignation, termination, warning and all other forms','Issued-records register with PDF reprint','All HR reports (directory, headcount, joiners/leavers, probation, attendance, registers) with PDF and Excel','Employees list: add, edit and update employees (including Excel bulk update)','Reports centre (HR reports only)'],no:['Accounts, vouchers, daily entry, salary sheets and payroll posting','Doctors, setup, users and database backup']},
  viewer:{can:['Reports centre and all financial reports (Trial balance, Profit & loss, Balance sheet, Cash flow, Ledger, Books & analysis)','Daily entry record (view only)','PDF and Excel download of reports'],no:['Entry, voucher or payroll changes','Setup, users and database backup']},
  accountant:{can:['Daily entry, vouchers and attendance','Day close and all reports'],no:['Setup, users and database backup','Payroll posting, HR module']}};
 const SESS='qmc-app-session',FAILK='qmc-app-fails',REMK='qmc-app-remember';
@@ -4084,6 +4083,7 @@ const restricted=()=>isViewer()||isHr()||curRole()==='director';
 const okV=v=>{if(isViewer())return VIEWER_V.has(v);const r=curRole();if(r==='hr')return HR_V.has(v);if(r==='accountant')return v!=='hr';return true};
 const homeV=()=>isViewer()?'rephub':isHr()?'hr':'home';
 const payOk=()=>role.admin||curRole()==='accounts_manager';
+const empOk=()=>payOk()||curRole()==='hr';
 const hrW=()=>role.admin||isHr();
 const hrV=()=>hrW()||['director','manager','accounts_manager'].includes(curRole());
 const isViewer=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='viewer')||!!window.__viewer}catch(e){return !!window.__viewer}};
