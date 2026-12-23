@@ -7,6 +7,7 @@ export const TABLES = {
   staff: "staff",
   payroll: "payroll",
   doctors: "doctors",
+  hr: "hrRecords",
   months: "monthlyDetails",
   books: "bankBooks",
   config: "settings",

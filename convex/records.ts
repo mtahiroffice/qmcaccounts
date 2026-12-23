@@ -5,7 +5,7 @@ import { atLeast, forbidden, requireRole } from "./lib/access";
 import { TABLES, extraColumns, isColl } from "./lib/tables";
 import type { Coll } from "./lib/tables";
 
-const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors"]);
+const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors", "hr"]);
 const KEY_RE = /^[A-Za-z0-9_.:@+~-]{1,200}$/;
 const MAX_PER_COLLECTION = 12000;
 

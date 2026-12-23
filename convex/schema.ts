@@ -42,6 +42,8 @@ export default defineSchema({
     .index("by_key", ["key"]).index("by_date", ["date"]),
   // Employees.
   staff: defineTable(recordFields({ name: v.optional(v.string()) })).index("by_key", ["key"]),
+  // HR letters and forms issued (offer, warning, termination, ...); admin only.
+  hrRecords: defineTable(recordFields({})).index("by_key", ["key"]),
   // Monthly payroll sheets (key = YYYY-MM).
   payroll: defineTable(recordFields({ ym: v.string() }))
     .index("by_key", ["key"]).index("by_ym", ["ym"]),

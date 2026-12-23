@@ -53,7 +53,7 @@ const SYS_ACC=['cash','retained','accdep','depexp','salexp','cashdiff','adv_staf
 const defCOA=()=>({accounts:DEF_COA.map(a=>({...a})),start:'2026-12-01',org:'Qadir Medical Complex',addr:''});
 const DEN=[5000,1000,500,100,50,20,10,5,2,1];
 
-let H=defHeads(),C=defCOA(),E={},M={},J={},CL={},ST={},PR={},AV={},AU={},DR={};
+let H=defHeads(),C=defCOA(),E={},M={},J={},CL={},ST={},PR={},AV={},AU={},DR={},HRD={};
 let BK={chq:{list:[]},rec:{cleared:{},stmt:{}},bud:{}};
 let db=null,local=false,ready=false,usr=null;
 let role={admin:true,write:true,id:null,name:''};
@@ -62,8 +62,8 @@ const dirty=new Set();
 
 /* ---------- storage ---------- */
 const LS='qmc-closing-v1';
-const lsLoad=()=>{try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){H=o.H||H;E=o.E||{};DR=o.DR||{};M=o.M||{};C={...defCOA(),...(o.C||{})};for(const a of DEF_COA)if(!C.accounts.some(x=>x.id===a.id))C.accounts.push({...a});J=o.J||{};CL=o.CL||{};ST=o.ST||{};PR=o.PR||{};AV=o.AV||{};AU=o.AU||{};BK=normBK(o.BK)}}catch(e){}};
-const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({H,E,M,C,J,CL,ST,PR,AV,AU,DR,BK}))}catch(e){status('Could not save in this browser')}};
+const lsLoad=()=>{try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){H=o.H||H;E=o.E||{};DR=o.DR||{};M=o.M||{};C={...defCOA(),...(o.C||{})};for(const a of DEF_COA)if(!C.accounts.some(x=>x.id===a.id))C.accounts.push({...a});J=o.J||{};CL=o.CL||{};ST=o.ST||{};PR=o.PR||{};AV=o.AV||{};AU=o.AU||{};HRD=o.HRD||{};BK=normBK(o.BK)}}catch(e){}};
+const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({H,E,M,C,J,CL,ST,PR,AV,AU,DR,BK,HRD}))}catch(e){status('Could not save in this browser')}};
 const chains={};
 function write(path,data){
   bump();
@@ -818,7 +818,7 @@ async function savePdf(doc,name){
   if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();return}
   status('Download is not available in this view');
 }
-const pdfReady=()=>{if(!window.jspdf?.jsPDF||!window.jspdf.jsPDF.API?.autoTable){status('PDF library abhi load ho rahi hai — thori der baad try karein');return false}return true};
+const pdfReady=()=>{if(!window.jspdf?.jsPDF||!window.jspdf.jsPDF.API?.autoTable){status('PDF library is still loading — try again shortly');return false}return true};
 function pdfReceipt(k,id){
   if(!pdfReady())return;const h=headById(k,id),v=+(E[date]?.[k]?.[id])||0;if(!h||!v)return;
   const no=`${k==='i'?'CR':'PV'}-${date.replace(/-/g,'')}-${headNo(k,H[k==='i'?'income':'expense'].indexOf(h))}`;
@@ -1573,6 +1573,7 @@ const HUB=[
   {id:'rec',v:'banking',bk:'rec',o:1,n:'Bank reconciliation',d:'Books aur bank statement ka milan (Open karke bank chunein).'}]},
  {g:'Staff & doctors',items:[
   {id:'payroll',v:'payroll',o:1,n:'Payroll: salary sheet & slips',d:'Mahine ki salary sheet, slips aur employee statements.'},
+  {id:'hr',v:'hr',o:1,n:'HR & letters: forms and HR reports',d:'Offer letter, joining form, resignation, termination, warning and HR reports.'},
   {id:'doctors',v:'doctors',o:1,n:'Doctor earnings',d:'Har doctor ki kamayi aur statement.'}]},
  {g:'Control',items:[
   {id:'activity',k:'activity',v:'activity',n:'Activity log',d:'Kis ne kab kya badla.'},
@@ -1620,12 +1621,13 @@ $('rhPack').onclick=hubPack;
 function renderHome(){renderHome0();try{renderHomeX()}catch(e){console.error(e)}}
 
 /* ---------- views ---------- */
-const VIEWS=['home','rephub','vouchers','banking','analysis','entry','journal','payroll','doctors','ledger','trial','pnl','balance','reports','search','assets','activity','setup'];
+const VIEWS=['home','rephub','vouchers','banking','analysis','entry','journal','payroll','hr','doctors','ledger','trial','pnl','balance','reports','search','assets','activity','setup'];
 function renderView(){
   if(!month)return;
-  const f={home:renderHome,entry:()=>{fillForm();renderSheet()},journal:renderJvList,rephub:renderRephub,vouchers:renderVouchers,banking:renderBanking,analysis:renderAnalysis,payroll:renderPayroll,doctors:renderDoctors,ledger:renderLedger,trial:renderTrial,pnl:renderPnl,balance:renderBs,reports:renderReports,search:renderSearch,assets:renderAssets,activity:renderActivity,setup:()=>{if(!document.activeElement?.closest('#v-setup'))renderSetup()}}[view];
+  const f={home:renderHome,entry:()=>{fillForm();renderSheet()},journal:renderJvList,rephub:renderRephub,vouchers:renderVouchers,banking:renderBanking,analysis:renderAnalysis,payroll:renderPayroll,hr:renderHr,doctors:renderDoctors,ledger:renderLedger,trial:renderTrial,pnl:renderPnl,balance:renderBs,reports:renderReports,search:renderSearch,assets:renderAssets,activity:renderActivity,setup:()=>{if(!document.activeElement?.closest('#v-setup'))renderSetup()}}[view];
   if(view==='payroll'&&(document.activeElement?.closest('#v-payroll input,#attT')||!$('empDlg').hidden))return;
   if(view==='doctors'&&document.activeElement?.closest('#drList'))return;
+  if(view==='hr'&&document.activeElement?.closest('#v-hr input,#v-hr textarea,#v-hr select'))return;
   f&&f();
 }
 function renderAll(){bump();renderView();shellNotify()}
@@ -1768,6 +1770,257 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
 $('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
 $('stSel').addEventListener('change',renderStmt);
 $('empShowLeft').addEventListener('change',renderEmp);
+
+
+/* ================= HR & letters (HRMS) ================= */
+const HR_TABS=['make','rec','rep'];let hrTab='make',hrT='offer',hrVals={},hrDirty=false,hrEmpId='';
+const hrD=s=>s?shortDate(s):'____________';
+function numWords(n){n=Math.round(+n||0);if(!n)return 'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:''),three=x=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?two(x%100):'');
+  const o=[],cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),rs=n%1e3;if(cr)o.push(three(cr)+' Crore');if(lk)o.push(three(lk)+' Lakh');if(th)o.push(three(th)+' Thousand');if(rs)o.push(three(rs));return o.join(' ')}
+const hrRs=n=>n?`Rs. ${Number(n).toLocaleString('en-US')}/- (Rupees ${numWords(n)} only)`:'Rs. ____________';
+const F=(k,l,t='t',d='',f=null,o=null)=>({k,l,t,d,f,o});
+const EMPF=[F('name','Employee name','t','','name'),F('father','Father / husband name','t','','father'),F('cnic','CNIC','t','','cnic'),F('code','Employee code','t','','code'),F('des','Designation','t','','des'),F('dept','Department','t','','dept')];
+const P_=(s,o)=>({t:'p',s,...(o||{})}),Hd=s=>({t:'h',s}),KV=(rows,cols)=>({t:'kv',rows,cols:cols||2}),TB=(head,rows)=>({t:'table',head,rows}),CK=items=>({t:'ck',items}),SG=labels=>({t:'sg',labels}),LN=(n,label)=>({t:'ln',n,label});
+const KVE=v=>KV([['Name',v.name],['Father / husband name',v.father],['CNIC',v.cnic],['Employee code',v.code],['Designation',v.des],['Department',v.dept]]);
+const HR_TPL=[
+{id:'offer',g:'Hiring',n:'Job offer letter',ref:'OFR',letter:1,accept:1,d:'Job offer for a candidate. Leave the employee empty and type the candidate details.',
+ fields:[F('name','Candidate name','t','','name'),F('address','Address','t','','addr'),F('cnic','CNIC','t','','cnic'),F('des','Position offered','t','','des'),F('dept','Department','t','','dept'),F('salary','Monthly basic salary (Rs)','n','','salary'),F('allow','Allowances / benefits','t','As per hospital policy'),F('join','Date of joining','d','','join'),F('probation','Probation (months)','n','3'),F('reportTo','Reporting to','t',''),F('hours','Working hours','t','8 hours a day, 6 days a week (shift duties as assigned)'),F('valid','Offer valid until','d','')],
+ opts:[{k:'addEmp',l:'Also add the candidate to Employees (active, with the joining date above)',d:0}],
+ to:v=>[v.name,v.address].filter(Boolean),subj:v=>`Offer of employment — ${v.des||'position'}`,
+ text:(v,c)=>`Dear ${v.name||'Candidate'},\n\nWe are pleased to offer you the position of ${v.des||'____________'}${v.dept?' in the '+v.dept+' department':''} at ${c.org}, subject to the terms and conditions below.\n\n1. Date of joining: ${hrD(v.join)}. Please inform us in writing before this date if you cannot join.\n2. Remuneration: a basic monthly salary of ${hrRs(v.salary)}. ${v.allow||''}\n3. Probation: your first ${v.probation||3} month(s) of service will be a probation period. During probation either side may end the employment by giving notice as per hospital policy. On satisfactory completion you will be confirmed in writing.\n4. Reporting and hours: you will report to ${v.reportTo||'your department head'}. Working hours: ${v.hours||'as per roster'}.\n5. Documents: on joining please bring copies of your CNIC, recent photographs, educational and experience certificates, and any licence / registration required for your post.\n6. Conduct and confidentiality: you are expected to follow the hospital's rules and to keep patient and hospital information strictly confidential.\n\nThis offer is valid until ${hrD(v.valid)}. If you accept, please sign the acceptance below and return a copy to the HR office.\n\nWe look forward to welcoming you to our team.`,
+ after:(v,o,id)=>{if(o.addEmp&&!id&&v.name){const sid='s'+Date.now().toString(36),doc={id:sid,name:v.name,cnic:v.cnic||undefined,addr:v.address||undefined,des:v.des||undefined,dept:v.dept||undefined,salary:+v.salary||0,join:v.join||undefined,status:'active'};Object.keys(doc).forEach(k=>doc[k]===undefined&&delete doc[k]);ST[sid]=doc;write('staff/'+sid,doc);audit('Employee added',`${doc.name} (from offer letter)`);return 'Employee added.'}}},
+{id:'appoint',g:'Hiring',n:'Appointment letter',ref:'APT',letter:1,accept:1,d:'Official appointment letter for an employee.',
+ fields:[...EMPF,F('salary','Monthly basic salary (Rs)','n','','salary'),F('join','Date of joining','d','','join'),F('probation','Probation (months)','n','3'),F('reportTo','Reporting to','t',''),F('notice','Notice period (days)','n','30')],
+ to:v=>[v.name,v.father?'S/o / D/o / W/o '+v.father:'',v.cnic?'CNIC '+v.cnic:''].filter(Boolean),subj:v=>`Appointment as ${v.des||'____________'}`,
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nWith reference to your application and interview, you are hereby appointed as ${v.des||'____________'}${v.dept?' in the '+v.dept+' department':''} of ${c.org} with effect from ${hrD(v.join)}${v.code?' (Employee code '+v.code+')':''}.\n\n1. Salary: basic monthly salary of ${hrRs(v.salary)}, payable at the end of each month, less any deductions required by law or policy.\n2. Probation: ${v.probation||3} month(s) from the date of joining.\n3. Reporting: you will report to ${v.reportTo||'your department head'} and perform the duties assigned to you.\n4. Notice: after confirmation, either side may end the employment by giving ${v.notice||30} days' written notice or salary in lieu.\n5. Conduct: you must follow the hospital's rules, keep patient and hospital information confidential and not accept any outside work that conflicts with your duties.\n\nPlease sign the acceptance below and return a copy to the HR office.\n\nWe wish you success in your career with us.`},
+{id:'joining',g:'Hiring',n:'Employee joining form',ref:'JNF',d:'New employee joining form: filled details, blank lines for the rest, and a documents checklist.',
+ fields:[...EMPF,F('phone','Phone','t','','phone'),F('addr','Address','t','','addr'),F('join','Date of joining','d','','join'),F('salary','Basic salary (Rs)','n','','salary'),F('reportTo','Reporting to','t','')],
+ blocks:(v)=>[Hd('Personal details'),KV([['Full name',v.name],['Father / husband name',v.father],['CNIC',v.cnic],['Date of birth',''],['Phone',v.phone],['Emergency contact / phone',''],['Qualification',''],['Blood group','']]),KV([['Current address',v.addr]],1),Hd('Employment details'),KV([['Employee code',v.code],['Date of joining',v.join?hrD(v.join):''],['Designation',v.des],['Department',v.dept],['Basic salary (Rs)',v.salary?Number(v.salary).toLocaleString('en-US'):''],['Reporting to',v.reportTo],['Shift / duty timing',''],['Probation (months)','']]),Hd('Bank / salary payment'),KV([['Bank / wallet',''],['Account title',''],['Account / IBAN no','']]),Hd('Documents received (HR to tick)'),CK(['CNIC copy','Passport-size photographs','Educational certificates','Experience letters','Professional licence / registration','Police verification / character certificate','Medical fitness certificate','Bank account details','Signed appointment letter']),Hd('Declaration'),P_('I declare that the information given above is correct. I have read and accept the terms of my appointment and agree to follow the rules of the hospital and to keep all patient and hospital information confidential.'),SG(['Employee signature & date','HR officer','Department head'])]},
+{id:'confirm',g:'Employment',n:'Confirmation letter',ref:'CNF',letter:1,d:'Confirmation letter after probation.',
+ fields:[...EMPF,F('join','Date of joining','d','','join'),F('conf','Confirmed with effect from','d',todayISO()),F('salary','Basic salary after confirmation (Rs)','n','','salary')],
+ to:v=>[v.name,v.des?v.des+(v.dept?' — '+v.dept:''):''].filter(Boolean),subj:()=>'Confirmation of service',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nYou joined ${c.org} as ${v.des||'____________'} on ${hrD(v.join)}. We are pleased to inform you that your probation has been completed satisfactorily and your service is confirmed with effect from ${hrD(v.conf)}.\n\nYour basic monthly salary is ${hrRs(v.salary)}. All other terms of your appointment remain unchanged.\n\nWe thank you for your work so far and wish you continued success.`},
+{id:'increment',g:'Employment',n:'Increment letter',ref:'INC',letter:1,d:'Salary increment letter. An option can also update the employee salary.',
+ fields:[...EMPF,F('oldSalary','Present basic salary (Rs)','n','','salary'),F('newSalary','New basic salary (Rs)','n',''),F('eff','Effective from','d',todayISO()),F('reason','Reason','t','in recognition of your performance and service')],
+ opts:[{k:'upd',l:'Update the employee basic salary to the new amount (applies in payroll)',d:0}],
+ to:v=>[v.name,v.des].filter(Boolean),subj:()=>'Salary increment',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nThe management is pleased to increase your basic monthly salary ${v.reason?v.reason+',':''} as follows:\n\nPresent basic salary: ${hrRs(v.oldSalary)}\nNew basic salary: ${hrRs(v.newSalary)}\nEffective from: ${hrD(v.eff)}\n\nAll other terms and conditions of your employment remain the same. We appreciate your contribution and expect your continued commitment.`,
+ after:(v,o,id)=>{if(o.upd&&id&&ST[id]&&+v.newSalary>0){const d={...ST[id],salary:+v.newSalary};ST[id]=d;write('staff/'+id,d);audit('Employee changed',`${d.name} · basic ${money(d.salary)} (increment letter)`);return 'Salary updated.'}}},
+{id:'promotion',g:'Employment',n:'Promotion / designation change letter',ref:'PRM',letter:1,d:'Promotion / designation change letter.',
+ fields:[...EMPF,F('newDes','New designation','t'),F('newSalary','New basic salary (Rs, optional)','n',''),F('eff','Effective from','d',todayISO())],
+ opts:[{k:'upd',l:'Update the employee designation (and salary, if entered)',d:0}],
+ to:v=>[v.name,v.des].filter(Boolean),subj:v=>`Promotion to ${v.newDes||'____________'}`,
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nIn recognition of your work, you are promoted from ${v.des||'your present post'} to ${v.newDes||'____________'} with effect from ${hrD(v.eff)}.${+v.newSalary?'\n\nYour new basic monthly salary will be '+hrRs(v.newSalary)+'.':''}\n\nYour new duties and reporting line will be explained by your department head. All other terms of your employment remain unchanged.\n\nCongratulations, and we wish you success in your new role.`,
+ after:(v,o,id)=>{if(o.upd&&id&&ST[id]){const d={...ST[id]};if(v.newDes)d.des=v.newDes;if(+v.newSalary>0)d.salary=+v.newSalary;ST[id]=d;write('staff/'+id,d);audit('Employee changed',`${d.name} · ${d.des} (promotion letter)`);return 'Employee record updated.'}}},
+{id:'transfer',g:'Employment',n:'Transfer letter',ref:'TRF',letter:1,d:'Transfer from one department to another.',
+ fields:[...EMPF,F('toDept','Transferred to department','t'),F('eff','Effective from','d',todayISO()),F('reason','Reason (optional)','t','in the interest of hospital operations')],
+ opts:[{k:'upd',l:'Update the employee department',d:0}],
+ to:v=>[v.name,v.des].filter(Boolean),subj:()=>'Transfer of department',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nYou are transferred from the ${v.dept||'____________'} department to the ${v.toDept||'____________'} department with effect from ${hrD(v.eff)}${v.reason?', '+v.reason:''}.\n\nPlease hand over your present duties and report to the head of your new department on the above date. Your salary and other terms remain unchanged.`,
+ after:(v,o,id)=>{if(o.upd&&id&&ST[id]&&v.toDept){const d={...ST[id],dept:v.toDept};ST[id]=d;write('staff/'+id,d);audit('Employee changed',`${d.name} · dept ${d.dept} (transfer letter)`);return 'Department updated.'}}},
+{id:'appreciation',g:'Employment',n:'Appreciation letter',ref:'APR',letter:1,d:'Letter of appreciation for good work.',
+ fields:[...EMPF,F('reason','For (achievement)','a','')],to:v=>[v.name,v.des].filter(Boolean),subj:()=>'Letter of appreciation',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nOn behalf of the management of ${c.org}, I would like to thank you for ${v.reason||'your dedicated work'}.\n\nYour commitment is valued and sets a good example for your colleagues. We look forward to your continued contribution.`},
+{id:'warning',g:'Discipline',n:'Warning letter',ref:'WRN',letter:1,d:'First / second / final warning. It appears in the warnings register report.',
+ fields:[...EMPF,F('level','Warning level','s','First warning',null,['First warning','Second warning','Final warning']),F('incident','Date of incident','d',todayISO()),F('subject','Subject / issue','t','',null),F('details','Details of the issue','a',''),F('improve','Expected action','a','You are required to correct this immediately and to follow hospital rules and your duty roster.')],
+ to:v=>[v.name,v.des?v.des+(v.dept?' — '+v.dept:''):''].filter(Boolean),subj:v=>`${v.level||'Warning'}${v.subject?' — '+v.subject:''}`,
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nThis is your ${(v.level||'warning').toLowerCase()}. It has been reported that on ${hrD(v.incident)}: ${v.details||'____________________________________________'}\n\nThis conduct is not in line with the rules of ${c.org}. ${v.improve||''}\n\n${/final/i.test(v.level||'')?'This is a final warning. Any further incident may lead to disciplinary action, which can include termination of service.':'If the issue is repeated, stronger disciplinary action will be taken.'}\n\nPlease acknowledge receipt of this letter by signing the copy below.`,ack:1},
+{id:'showcause',g:'Discipline',n:'Show-cause notice',ref:'SCN',letter:1,d:'Show-cause notice asking for a written reply.',
+ fields:[...EMPF,F('incident','Date of incident','d',todayISO()),F('charge','Charge / allegation','a',''),F('replyDays','Reply within (days)','n','3')],
+ to:v=>[v.name,v.des?v.des+(v.dept?' — '+v.dept:''):''].filter(Boolean),subj:()=>'Show-cause notice',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nIt has been reported that on ${hrD(v.incident)}: ${v.charge||'____________________________________________'}\n\nYou are required to explain in writing within ${v.replyDays||3} day(s) of receiving this notice why disciplinary action should not be taken against you. If no reply is received within this time, the matter will be decided on the available record.`,ack:1},
+{id:'resignform',g:'Exit',n:'Resignation form',ref:'RSF',d:'Resignation form for the employee to fill in and sign.',
+ fields:[...EMPF,F('rdate','Date of resignation','d',todayISO()),F('lastDay','Proposed last working day','d',''),F('notice','Notice period','t','30 days'),F('reason','Reason for leaving','a','')],
+ blocks:v=>[Hd('Employee details'),KVE(v),Hd('Resignation'),KV([['Date of resignation',hrD(v.rdate)],['Last working day',hrD(v.lastDay)],['Notice period',v.notice],['Joining date',v.join?hrD(v.join):'']]),P_('Reason for leaving:',{b:1}),...(v.reason?[P_(v.reason)]:[LN(3)]),P_('I hereby resign from my post with effect from the above date. I will hand over all hospital property, keys, records and documents before leaving and complete the clearance process.'),SG(['Employee signature & date','Department head (recommended / not recommended)','HR / Administrator (accepted)'])]},
+{id:'resigncc',g:'Exit',n:'Resignation acceptance letter',ref:'RSA',letter:1,d:'Letter accepting a resignation. An option can mark the employee as Left.',
+ fields:[...EMPF,F('rdate','Date of resignation letter','d',todayISO()),F('lastDay','Last working day','d','')],
+ opts:[{k:'markLeft',l:'Mark the employee as Left (left date = last working day)',d:1}],
+ to:v=>[v.name,v.des?v.des+(v.dept?' — '+v.dept:''):''].filter(Boolean),subj:()=>'Acceptance of resignation',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nWe acknowledge your resignation dated ${hrD(v.rdate)} from the post of ${v.des||'____________'}. Your resignation is accepted and your last working day will be ${hrD(v.lastDay)}.\n\nPlease hand over all hospital property, keys, records and documents to your department head and complete the clearance form with the HR office. Your final settlement will be made after clearance.\n\nWe thank you for your service and wish you the best for the future.`,
+ after:(v,o,id)=>hrMarkLeft(o,id,v.lastDay)},
+{id:'termination',g:'Exit',n:'Termination letter',ref:'TRM',letter:1,d:'Letter ending service. An option can mark the employee as Left.',
+ fields:[...EMPF,F('eff','Termination effective from','d',todayISO()),F('reason','Reason','a',''),F('pay','Notice / payment','t','Final dues will be paid after clearance, as per hospital policy')],
+ opts:[{k:'markLeft',l:'Mark the employee as Left (left date = effective date)',d:1}],
+ to:v=>[v.name,v.des?v.des+(v.dept?' — '+v.dept:''):''].filter(Boolean),subj:()=>'Termination of service',
+ text:(v,c)=>`Dear ${v.name||'Employee'},\n\nThis is to inform you that your service as ${v.des||'____________'} with ${c.org} is terminated with effect from ${hrD(v.eff)}.\n\nReason: ${v.reason||'____________________________________________'}\n\n${v.pay||''}\n\nYou are required to return all hospital property, keys, ID card and documents to your department head and to complete the clearance form with the HR office on or before your last day.`,
+ after:(v,o,id)=>hrMarkLeft(o,id,v.eff)},
+{id:'clearance',g:'Exit',n:'Clearance / no-dues form',ref:'CLR',d:'Clearance form for a leaving employee. Advance, loan and security balances are filled in automatically.',
+ fields:[...EMPF,F('lastDay','Last working day','d','')],
+ blocks:(v,c)=>{const b=hrBal(v._id);return[Hd('Employee details'),KVE(v),KV([['Last working day',hrD(v.lastDay)],['Staff advance outstanding',b?'Rs. '+money(b.adv):''],['Staff loan outstanding',b?'Rs. '+money(b.loan):''],['Security deposit held',b?'Rs. '+money(b.sec):'']]),Hd('Clearance'),TB(['Department','Items to return / verify','Cleared (Yes / No)','Name & signature'],[['Department head','Handover of work, files, records','',''],['Pharmacy / store','Medicines, stock, consumables, keys','',''],['Accounts','Advance, loan, security, any dues','',''],['IT / records','Computer login, software, files','',''],['Admin','ID card, uniform, locker, keys, mobile','',''],['HR','Original documents, attendance, leave record','','']]),P_('Remarks:',{b:1}),LN(2),P_('I confirm that I have returned all hospital property and have no other claim against the hospital except my final settlement.'),SG(['Employee signature & date','HR officer','Administrator / approving authority'])]}},
+{id:'fnf',g:'Exit',n:'Final settlement statement',ref:'FNF',d:'Final settlement: pending salary, security refund and advance / loan recovery.',
+ fields:[...EMPF,F('lastDay','Last working day','d',''),F('salary','Basic salary (Rs / month)','n','','salary'),F('sdays','Salary days payable','n','0'),F('leaveEnc','Leave encashment (Rs)','n','0'),F('otherPay','Other dues payable (Rs)','n','0'),F('secHeld','Security deposit held (Rs)','n','',s=>hrBal(s.id).sec),F('advBal','Advance outstanding (Rs)','n','',s=>hrBal(s.id).adv),F('loanBal','Loan outstanding (Rs)','n','',s=>hrBal(s.id).loan),F('otherDed','Other deductions (Rs)','n','0')],
+ blocks:v=>{const per=(+v.salary||0)/30,sal=r2(per*(+v.sdays||0)),earn=r2(sal+(+v.leaveEnc||0)+(+v.otherPay||0)+(+v.secHeld||0)),ded=r2((+v.advBal||0)+(+v.loanBal||0)+(+v.otherDed||0)),net=r2(earn-ded);const m=x=>x?pm(x):'-';
+  return[Hd('Employee details'),KVE(v),KV([['Last working day',hrD(v.lastDay)],['Basic salary / month',m(+v.salary)]]),Hd('Settlement'),{t:'table',head:['Description','Earnings (Rs)','Deductions (Rs)'],rows:[[`Salary for ${v.sdays||0} day(s) @ ${pm(per)} per day`,m(sal),''],['Leave encashment',m(+v.leaveEnc),''],['Other dues',m(+v.otherPay),''],['Security deposit refund',m(+v.secHeld),''],['Staff advance recovery','',m(+v.advBal)],['Staff loan recovery','',m(+v.loanBal)],['Other deductions','',m(+v.otherDed)],['Total',m(earn),m(ded)]],kinds:{7:'tot'}},KV([['Net payable to employee (Rs)',net>=0?pm(net):'—'],['Net recoverable from employee (Rs)',net<0?pm(-net):'—']]),P_(`Net ${net>=0?'payable':'recoverable'}: Rs. ${pm(Math.abs(net))} (Rupees ${numWords(Math.abs(net))} only).`,{b:1}),P_('I have received the above amount in full and final settlement of all my dues and have no further claim against the hospital.'),SG(['Employee signature & date','Accountant','Administrator'])]}},
+{id:'experience',g:'Certificates',n:'Experience / service certificate',ref:'EXP',letter:1,cert:1,d:'Experience certificate.',
+ fields:[...EMPF,F('join','Date of joining','d','','join'),F('left','Last working day','d','','left'),F('conduct','Conduct','t','good')],
+ to:()=>[],subj:()=>'Experience certificate',
+ text:(v,c)=>`To whom it may concern,\n\nThis is to certify that ${v.name||'____________'}${v.father?', son / daughter / wife of '+v.father+',':''}${v.cnic?' holding CNIC '+v.cnic+',':''} worked with ${c.org} as ${v.des||'____________'}${v.dept?' in the '+v.dept+' department':''} from ${hrD(v.join)} to ${v.left?hrD(v.left):'date'}.\n\nDuring this period the conduct and performance of the employee were ${v.conduct||'good'}. We wish the employee success in future endeavours.\n\nThis certificate is issued on request, without any liability on the hospital.`},
+{id:'salarycert',g:'Certificates',n:'Salary certificate',ref:'SAL',letter:1,cert:1,d:'Salary certificate for a bank or embassy.',
+ fields:[...EMPF,F('join','Date of joining','d','','join'),F('salary','Basic salary (Rs / month)','n','','salary'),F('allow','Allowances (Rs / month, optional)','n','0'),F('purpose','Issued for','t','bank / official purpose')],
+ to:()=>[],subj:()=>'Salary certificate',
+ text:(v,c)=>`To whom it may concern,\n\nThis is to certify that ${v.name||'____________'}${v.father?', son / daughter / wife of '+v.father+',':''}${v.cnic?' CNIC '+v.cnic+',':''} is employed with ${c.org} as ${v.des||'____________'}${v.dept?' in the '+v.dept+' department':''} since ${hrD(v.join)}.\n\nCurrent monthly salary: basic ${hrRs(v.salary)}${+v.allow?' plus allowances Rs. '+Number(v.allow).toLocaleString('en-US')+'/-':''}.\n\nThis certificate is issued on the employee's request for ${v.purpose||'official purpose'} and carries no liability on the hospital.`},
+{id:'leave',g:'Forms',n:'Leave application form',ref:'LVE',d:'Leave application form.',
+ fields:[...EMPF,F('type','Leave type','s','Casual leave',null,['Casual leave','Sick leave','Annual leave','Leave without pay','Other']),F('from','From','d',''),F('to','To','d',''),F('ndays','Number of days','n',''),F('reason','Reason','a','')],
+ blocks:v=>[Hd('Employee details'),KVE(v),Hd('Leave requested'),KV([['Leave type',v.type],['From',hrD(v.from)],['To',hrD(v.to)],['Number of days',v.ndays]]),P_('Reason:',{b:1}),...(v.reason?[P_(v.reason)]:[LN(2)]),KV([['Address / phone during leave','']],1),SG(['Employee signature & date','Department head (recommended)','HR / Administrator (approved / not approved)'])]},
+{id:'application',g:'Forms',n:'Job application form (blank)',ref:'APF',d:'Blank application form for candidates (print and fill).',fields:[F('post','Post applied for','t')],
+ blocks:v=>[KV([['Post applied for',v.post],['Date','']]),Hd('Personal details'),KV([['Full name',''],['Father / husband name',''],['CNIC',''],['Date of birth',''],['Phone',''],['Email',''],['Marital status',''],['Expected salary (Rs)','']]),KV([['Address','']],1),Hd('Education'),TB(['Degree / certificate','Institute','Year','Grade / %'],[['','','',''],['','','',''],['','','','']]),Hd('Experience (latest first)'),TB(['Employer','Post','From – To','Reason for leaving'],[['','','',''],['','','',''],['','','','']]),Hd('References'),TB(['Name','Relation / post','Phone'],[['','',''],['','','']]),P_('I declare that the above information is correct and I understand that false information can lead to cancellation of my appointment.'),SG(['Applicant signature & date'])]},
+{id:'interview',g:'Forms',n:'Interview evaluation form (blank)',ref:'INT',d:'Interview scoring form.',fields:[F('name','Candidate name','t'),F('post','Post','t'),F('idate','Interview date','d',todayISO())],
+ blocks:v=>[KV([['Candidate',v.name],['Post',v.post],['Interview date',hrD(v.idate)],['Interviewed by','']]),Hd('Evaluation (score 1 – 5)'),TB(['Criteria','Score','Comments'],[['Education / qualification','',''],['Relevant experience','',''],['Technical / job knowledge','',''],['Communication','',''],['Attitude & discipline','',''],['Availability / shift flexibility','','']]),KV([['Total score',''],['Expected salary','']]),Hd('Recommendation'),CK(['Selected','Selected — on probation','Hold','Not selected']),P_('Remarks:',{b:1}),LN(2),SG(['Interviewer','HR officer','Approved by'])]},
+{id:'exitint',g:'Exit',n:'Exit interview form',ref:'EXI',d:'Feedback form for a leaving employee.',fields:[...EMPF,F('lastDay','Last working day','d','')],
+ blocks:v=>[Hd('Employee details'),KVE(v),KV([['Last working day',hrD(v.lastDay)],['Interview date','']]),Hd('Feedback'),P_('1. Main reason for leaving:',{b:1}),LN(2),P_('2. What did you like most about working here?',{b:1}),LN(2),P_('3. What could we improve (work, pay, management, facilities)?',{b:1}),LN(2),P_('4. Would you recommend this hospital as a place to work?  Yes / No / Maybe',{b:1}),P_('5. Any other comments:',{b:1}),LN(2),SG(['Employee signature & date','Interviewed by (HR)'])]}
+];
+const hrTpl=id=>HR_TPL.find(t=>t.id===id)||HR_TPL[0];
+const hrBal=sid=>{try{return sid&&ST[sid]?staffBal(sid):{adv:0,loan:0,sec:0}}catch(e){return{adv:0,loan:0,sec:0}}};
+function hrMarkLeft(o,id,date){if(o.markLeft&&id&&ST[id]){const d={...ST[id],status:'left',left:date||todayISO()};ST[id]=d;write('staff/'+id,d);audit('Employee changed',`${d.name} · left ${d.left} (HR letter)`);return 'Employee marked as Left.'}}
+/* ---- blocks ---- */
+function hrCtx(no,date){return{org:C.org||'Qadir Medical Complex',addr:C.addr||'',no,date}}
+function hrLetterBlocks(t,v,c,text){
+  const b=[{t:'meta',ref:c.no,date:shortDate(c.date)}];const to=t.to?t.to(v):[];if(to.length)b.push(P_(to.join('\n'),{b:1}));
+  if(t.subj)b.push(P_('Subject: '+t.subj(v),{b:1,u:1}));
+  String(text||'').split(/\n{2,}/).forEach(p=>{if(p.trim())b.push(P_(p.trim()))});
+  b.push(P_(t.cert?'':'Yours sincerely,'));b.push({t:'sig1',name:c.signName,des:c.signDes,org:c.org});
+  if(t.accept)b.push(Hd('Acceptance'),P_('I accept the above offer / appointment and the terms stated in it.'),SG(['Signature','Name & CNIC','Date']));
+  if(t.ack)b.push(Hd('Acknowledgement of receipt'),P_('I have received and read this letter.'),SG(['Employee signature','Date']));
+  return b}
+function hrBlocks(t,v,c,text){return t.letter?hrLetterBlocks(t,v,c,text):t.blocks(v,c)}
+/* ---- HTML preview ---- */
+function hrHtml(blocks,title,c){
+  const h=(s)=>esc(s==null?'':s);let o=`<div class="hh"><div><b>${h(c.org)}</b>${c.addr?`<span>${h(c.addr)}</span>`:''}</div><div class="r"><b style="font-size:14px">${h(title)}</b><span>${h(c.no)}</span></div></div>`;
+  for(const k of blocks){
+    if(k.t==='meta')o+=`<p style="display:flex;justify-content:space-between"><span>Ref: ${h(k.ref)}</span><span>Date: ${h(k.date)}</span></p>`;
+    else if(k.t==='p')o+=k.s?`<p class="${k.b?'b':''}"${k.u?' style="text-decoration:underline"':''}>${h(k.s)}</p>`:'';
+    else if(k.t==='h')o+=`<h5>${h(k.s)}</h5>`;
+    else if(k.t==='kv')o+=`<div class="kv" style="grid-template-columns:${k.cols===1?'1fr':'1fr 1fr'}">${k.rows.map(r=>`<div><i>${h(r[0])}:</i><span>${h(r[1])}</span></div>`).join('')}</div>`;
+    else if(k.t==='table')o+=`<table><thead><tr>${k.head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${k.rows.map(r=>`<tr>${r.map(x=>`<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    else if(k.t==='ck')o+=k.items.map(x=>`<div class="ck">☐ ${h(x)}</div>`).join('');
+    else if(k.t==='sg')o+=`<div class="sg">${k.labels.map(x=>`<div>${h(x)}</div>`).join('')}</div>`;
+    else if(k.t==='ln')o+=Array.from({length:k.n},()=>'<div class="ln"></div>').join('');
+    else if(k.t==='sig1')o+=`<div class="sg"><div style="max-width:240px">${h(k.name||'Authorised signatory')}<br>${h(k.des||'')}<br>${h(k.org)}</div></div>`}
+  return o}
+/* ---- PDF ---- */
+function hrPdf(blocks,title,c,fname){
+  if(typeof window.jspdf==='undefined'){toast('PDF library is still loading — try again shortly','bad');return}
+  const o=pdfDoc(title,c.no),doc=o.doc,W=o.W,H=doc.internal.pageSize.getHeight(),mx=40,cw=W-80;let y=94;
+  const need=h=>{if(y+h>H-56){doc.addPage();y=56}};
+  const text=(s,b,size=10.5,lh=14,u)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(size);doc.setTextColor(0);String(s).split('\n').forEach(par=>{const ls=par===''?['']:doc.splitTextToSize(par,cw);ls.forEach(l=>{need(lh);doc.text(l,mx,y);if(u&&l){const w=doc.getTextWidth(l);doc.setDrawColor(0);doc.line(mx,y+1.5,mx+w,y+1.5)}y+=lh})})};
+  for(const k of blocks){
+    if(k.t==='meta'){need(20);doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text('Ref: '+k.ref,mx,y);doc.text('Date: '+k.date,W-mx,y,{align:'right'});y+=22}
+    else if(k.t==='p'){if(!k.s){y+=4;continue}text(k.s,k.b,10.5,14.5,k.u);y+=6}
+    else if(k.t==='h'){need(34);y+=4;doc.setFillColor(234,241,253);doc.rect(mx,y-10,cw,16,'F');doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(30,64,120);doc.text(String(k.s).toUpperCase(),mx+6,y+1.5);doc.setTextColor(0);y+=18}
+    else if(k.t==='kv'){const cols=k.cols===1?1:2,gap=18,w=(cw-gap*(cols-1))/cols;for(let i=0;i<k.rows.length;i+=cols){need(22);for(let j=0;j<cols&&i+j<k.rows.length;j++){const[l,val]=k.rows[i+j],x=mx+j*(w+gap);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(100);doc.text(l+':',x,y);const lw=doc.getTextWidth(l+':')+4;doc.setTextColor(0);doc.setFontSize(10);doc.setFont('helvetica','bold');const vs=String(val??'');const vl=doc.splitTextToSize(vs,w-lw)[0]||'';doc.text(vl,x+lw,y);doc.setDrawColor(150);doc.setLineDashPattern([1,1.5],0);doc.line(x+lw,y+3,x+w,y+3);doc.setLineDashPattern([],0)}y+=21}y+=3}
+    else if(k.t==='table'){const kinds=[];if(k.kinds)Object.entries(k.kinds).forEach(([i,x])=>kinds[+i]=x);need(50);const rows=k.rows.map(r=>r.map(x=>x===''?'\u00a0':x));y=tbl(doc,y-4,k.head,rows,{kinds,styles:{fontSize:9,cellPadding:k.rows.some(r=>r.some(x=>x===''))?8:4,lineColor:[170,175,172],lineWidth:.4}})}
+    else if(k.t==='ck'){k.items.forEach(x=>{need(16);doc.setDrawColor(60);doc.rect(mx,y-8,8,8);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(String(x),mx+14,y);y+=16});y+=4}
+    else if(k.t==='sg'){need(70);y+=38;const w=cw/k.labels.length;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(60);k.labels.forEach((l,i)=>{const x=mx+i*w;doc.setDrawColor(0);doc.line(x+4,y,x+w-14,y);doc.text(doc.splitTextToSize(l,w-20),x+4,y+11)});doc.setTextColor(0);y+=40}
+    else if(k.t==='ln'){for(let i=0;i<k.n;i++){need(22);doc.setDrawColor(150);doc.line(mx,y+8,W-mx,y+8);y+=22}y+=2}
+    else if(k.t==='sig1'){need(80);y+=40;doc.setDrawColor(0);doc.line(mx,y,mx+190,y);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(k.name||'Authorised signatory',mx,y+13);doc.setFont('helvetica','normal');if(k.des)doc.text(k.des,mx,y+26);doc.text(k.org,mx,y+(k.des?39:26));y+=56}}
+  return savePdf(doc,fname)}
+/* ---- state / records ---- */
+const hrNo=(t,date)=>{const y=date.slice(0,4),n=Object.values(HRD).filter(r=>r.type===t.id&&String(r.date||'').slice(0,4)===y).length+1;return `HR-${t.ref}-${y}-${String(n).padStart(3,'0')}`};
+const hrSigner=()=>{try{const s=JSON.parse(localStorage.getItem('qmc-hr-sign')||'null');return s||{name:'',des:'Administrator / HR Manager'}}catch(e){return{name:'',des:'Administrator / HR Manager'}}};
+function hrCollect(){const v={_id:hrEmpId};document.querySelectorAll('#hrFields [data-k]').forEach(el=>{v[el.dataset.k]=el.value.trim()});return v}
+function hrOptsCollect(){const o={};document.querySelectorAll('#hrOpts [data-o]').forEach(el=>{o[el.dataset.o]=el.checked});return o}
+function hrBuildFields(){
+  const t=hrTpl(hrT);$('hrDesc').textContent=t.d||'';
+  $('hrFields').innerHTML=t.fields.map(f=>{const val=hrVals[f.k]!==undefined?hrVals[f.k]:f.d;const id='hf_'+f.k;let inp;
+    if(f.t==='s')inp=`<select id="${id}" data-k="${f.k}">${f.o.map(x=>`<option${x===val?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+    else if(f.t==='a')inp=`<textarea id="${id}" data-k="${f.k}" rows="3">${esc(val)}</textarea>`;
+    else inp=`<input id="${id}" data-k="${f.k}" type="${f.t==='d'?'date':'text'}"${f.t==='n'?' inputmode="decimal"':''} value="${esc(val)}">`;
+    return `<label class="${f.t==='a'||f.k==='address'||f.k==='addr'?'full':''}">${esc(f.l)}${inp}</label>`}).join('');
+  $('hrOpts').innerHTML=(t.opts||[]).map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:4px 0"><input type="checkbox" data-o="${o.k}"${o.d?' checked':''} style="min-height:auto;width:18px;height:18px;margin-top:2px"><span>${esc(o.l)}</span></label>`).join('');
+  $('hrTextW').hidden=!t.letter;hrDirty=false;hrRegen()}
+function hrEmpApply(){const s=hrEmpId?ST[hrEmpId]:null;if(!s)return;const t=hrTpl(hrT);t.fields.forEach(f=>{if(!f.f)return;const val=typeof f.f==='function'?f.f(s):s[f.f];const el=$('hf_'+f.k);const x=val==null?'':(f.t==='n'&&val!==''?String(val):val);if(el){el.value=x}hrVals[f.k]=x})}
+function hrRegen(){const t=hrTpl(hrT);if(t.letter&&!hrDirty){const v=hrCollect(),c=hrCtx('',todayISO());c.signName=hrSigner().name;c.signDes=hrSigner().des;$('hrText').value=t.text(v,c)}hrPreview()}
+function hrCurrent(){const t=hrTpl(hrT),v=hrCollect();Object.keys(v).forEach(k=>{if(k!=='_id')hrVals[k]=v[k]});const date=$('hrDate')?.value||todayISO();return{t,v,date}}
+function hrBuild(t,v,date,no,text,sig){const c=hrCtx(no,date);c.signName=sig?.name||'';c.signDes=sig?.des||'';return{c,blocks:hrBlocks(t,v,c,text)}}
+function hrPreview(){const{t,v,date}=hrCurrent();const sg=hrSigner(),b=hrBuild(t,v,date,'(ref no. is assigned on save)',t.letter?$('hrText').value:'',sg);$('hrPaper').innerHTML=hrHtml(b.blocks,t.n.toUpperCase(),b.c)}
+function hrFname(t,name,no){return `${t.n} ${name||''} ${no||''}`.replace(/[^\w\u0600-\u06FF .-]/g,'').replace(/\s+/g,' ').trim()+'.pdf'}
+async function hrSaveDo(save){
+  const msg=x=>{$('hrMsg').textContent=x};const{t,v,date}=hrCurrent();
+  if(!v.name&&t.fields.some(f=>f.k==='name')){msg('Enter a name or choose an employee.');return}
+  const text=t.letter?$('hrText').value:'',sg=hrSigner();let no='(not saved)',extra='';
+  if(save){
+    if(!canWrite()){msg('You do not have permission to save.');return}
+    no=hrNo(t,date);const id='h'+Date.now().toString(36),opts=hrOptsCollect();
+    const doc={id,type:t.id,no,date,staff:hrEmpId||'',name:v.name||'',v:Object.fromEntries(Object.entries(v).filter(([k])=>k!=='_id')),text,opts,by:curUser()||'',t:Date.now()};
+    HRD[id]=doc;write('hr/'+id,doc);audit('HR letter issued',`${t.n} · ${v.name||''} · ${no}`);
+    if(t.after){try{extra=t.after(v,opts,hrEmpId)||''}catch(e){extra=''}}if(extra){bump();renderAll()}
+  }
+  const b=hrBuild(t,v,date,no,text,sg);await hrPdf(b.blocks,t.n.toUpperCase(),b.c,hrFname(t,v.name,save?no:''));
+  msg(save?`${no} saved.${extra?' '+extra:''}`:'PDF created (record not saved).');if(save){hrRenderRec();toast?.(`${no} saved`,'good')}}
+/* ---- issued records ---- */
+function hrRenderRec(){
+  if(!$('hrRecT'))return;const ft=$('hrfType').value,fe=$('hrfEmp').value,q=$('hrfQ').value.trim().toLowerCase();
+  const list=Object.values(HRD).filter(r=>(!ft||r.type===ft)&&(!fe||r.staff===fe)&&(!q||(r.no+' '+r.name).toLowerCase().includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.t-a.t);
+  $('hrfCount').textContent=`${list.length} record${list.length===1?'':'s'}`;
+  $('hrRecT').tBodies[0].innerHTML=list.map(r=>`<tr><td class="l"><b>${esc(r.no)}</b></td><td>${esc(shortDate(r.date))}</td><td class="l">${esc(hrTpl(r.type).n)}</td><td class="l">${esc(r.name||'')}</td><td class="l">${esc(r.by||'')}</td><td><button type="button" data-hrp="${esc(r.id)}">PDF</button> <button type="button" data-hrd="${esc(r.id)}"${role.admin?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No HR records yet.</td></tr>'}
+function hrReprint(id){const r=HRD[id];if(!r)return;const t=hrTpl(r.type),v={...r.v,_id:r.staff},sg=hrSigner();const b=hrBuild(t,v,r.date,r.no,r.text,{name:r.signName||sg.name,des:sg.des});hrPdf(b.blocks,t.n.toUpperCase(),b.c,hrFname(t,r.name,r.no))}
+/* ---- reports ---- */
+const hrEmps=()=>Object.values(ST).filter(s=>!s.off).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+const hrActive=(d)=>hrEmps().filter(s=>(!s.join||s.join<=d)&&(!s.left||s.left>=d)&&!(s.status==='left'&&!s.left));
+const hrDocs=(types)=>Object.values(HRD).filter(r=>types.includes(r.type));
+const hrTenure=(a,b)=>{if(!a)return '';let y=0,m=0,d=0;const s=pd(a),e=pd(b);y=e.getFullYear()-s.getFullYear();m=e.getMonth()-s.getMonth();d=e.getDate()-s.getDate();if(d<0){m--;d+=30}if(m<0){y--;m+=12}return `${y}y ${m}m ${d}d`};
+const HR_REP=[
+{id:'dir',n:'Employee directory',per:'none',build:()=>({sub:'All employees',cols:['Code','Name','Father / husband','CNIC','Phone','Designation','Department','Joined','Status','Basic salary'],rows:hrEmps().map(s=>[s.code||'',s.name,s.father||'',s.cnic||'',s.phone||'',s.des||'',s.dept||'',s.join?shortDate(s.join):'',s.status==='left'?'Left '+(s.left?shortDate(s.left):''):'Active',+s.salary||0]),widths:[8,24,22,18,14,16,14,12,14,12],land:1})},
+{id:'head',n:'Headcount & payroll cost by department',per:'none',build:()=>{const a=hrActive(todayISO()),by=(k)=>{const m={};a.forEach(s=>{const x=s[k]||'(not set)';(m[x]=m[x]||{n:0,t:0});m[x].n++;m[x].t+=+s.salary||0});return Object.entries(m).sort((p,q)=>q[1].n-p[1].n)};
+  const rows=[{kind:'grp',cells:['By department','','','']},...by('dept').map(([k,x])=>[k,x.n,x.t,x.n?r2(x.t/x.n):0]),{kind:'grp',cells:['By designation','','','']},...by('des').map(([k,x])=>[k,x.n,x.t,x.n?r2(x.t/x.n):0]),{kind:'tot',cells:['Total active employees',a.length,a.reduce((t,s)=>t+(+s.salary||0),0),a.length?r2(a.reduce((t,s)=>t+(+s.salary||0),0)/a.length):0]}];
+  return{sub:'Active employees today',cols:['Group','Employees','Total basic salary','Average basic'],rows,widths:[34,12,18,16]}}},
+{id:'jl',n:'Joiners & leavers (turnover)',per:'range',build:(p)=>{const f=p.from,t=p.to,open=hrActive(addDays(f,-1)).length,close=hrActive(t).length;const J=hrEmps().filter(s=>s.join&&s.join>=f&&s.join<=t),L=hrEmps().filter(s=>s.left&&s.left>=f&&s.left<=t);
+  const why=sid=>{const d=hrDocs(['resigncc','resignform','termination']).filter(r=>r.staff===sid).sort((a,b)=>b.t-a.t)[0];return d?(d.type==='termination'?'Terminated':'Resigned')+' · '+d.no:''};
+  const avg=(open+close)/2,rows=[{kind:'grp',cells:['Summary','','','','','']},['Opening headcount',String(open),'','','',''],['Joined',String(J.length),'','','',''],['Left',String(L.length),'','','',''],['Closing headcount',String(close),'','','',''],['Turnover % (left ÷ average headcount)',avg?r2(L.length/avg*100)+'%':'-','','','',''],{kind:'grp',cells:['Details','Date','Code','Name','Designation / department','Note']},...J.map(s=>['Joined',shortDate(s.join),s.code||'',s.name,[s.des,s.dept].filter(Boolean).join(' / '),'']),...L.map(s=>['Left',shortDate(s.left),s.code||'',s.name,[s.des,s.dept].filter(Boolean).join(' / '),why(s.id)])];
+  return{sub:`${shortDate(f)} to ${shortDate(t)}`,cols:['Item','Count / date','Code','Name','Designation / department','Note'],rows,widths:[34,14,10,24,30,28],land:1}}},
+{id:'prob',n:'Probation & confirmation due',per:'none',build:()=>{const td=todayISO(),conf=new Set(hrDocs(['confirm']).map(r=>r.staff));const rows=hrActive(td).filter(s=>s.join).map(s=>{const[y,m,d]=s.join.split('-').map(Number),e=new Date(y,m-1+3,d),end=iso(e),left=Math.round((e-pd(td))/864e5);const st=conf.has(s.id)?'Confirmed':left<0?'Overdue':left<=30?'Due soon':'In probation';return{s,end,left,st}}).filter(x=>x.st!=='Confirmed'&&x.left>-365).sort((a,b)=>a.left-b.left).map(x=>[x.s.code||'',x.s.name,x.s.des||'',x.s.dept||'',shortDate(x.s.join),shortDate(x.end),x.left,x.st]);
+  return{sub:'3-month probation from joining date; "Confirmed" once a confirmation letter is issued here',cols:['Code','Name','Designation','Department','Joined','Probation ends','Days left','Status'],rows,widths:[8,24,18,16,12,14,10,14],land:1}}},
+{id:'svc',n:'Length of service',per:'none',build:()=>{const td=todayISO();const rows=hrEmps().filter(s=>s.join).map(s=>{const end=s.left&&s.left<td?s.left:td;return{s,end,days:Math.round((pd(end)-pd(s.join))/864e5)}}).sort((a,b)=>b.days-a.days).map(x=>[x.s.code||'',x.s.name,x.s.des||'',x.s.dept||'',shortDate(x.s.join),x.s.left?shortDate(x.s.left):'Working',hrTenure(x.s.join,x.end),x.days]);
+  return{sub:'Longest serving first',cols:['Code','Name','Designation','Department','Joined','Left','Service','Days'],rows,widths:[8,24,18,16,12,12,14,8],land:1}}},
+{id:'att',n:'Monthly attendance summary',per:'month',build:(p)=>{const c=prCalc(p.ym);const rows=c.rows.map(r=>[r.s.code||'',r.s.name,r.legacy?'':r.cnt.P,r.legacy?'':r.cnt.A,r.legacy?'':r.cnt.L,r.legacy?'':r.cnt.H,r.legacy?'':r.cnt.O,r.legacy?'':r.cnt.X,r.legacy?'':r.cnt.blank,r.paidDays,r.dim]);
+  return{sub:ymName(p.ym)+' · from the Payroll attendance sheet',cols:['Code','Name','Present','Absent','Paid leave','Half day','Off','Extra','Not marked','Paid days','Days in month'],rows,widths:[8,24,9,9,10,9,7,7,11,10,13],land:1}}},
+{id:'reg',n:'Letters & forms register',per:'range',build:(p)=>{const rows=Object.values(HRD).filter(r=>r.date>=p.from&&r.date<=p.to).sort((a,b)=>a.date<b.date?-1:1).map(r=>[r.no,shortDate(r.date),hrTpl(r.type).n,r.name||'',r.by||'']);return{sub:`${shortDate(p.from)} to ${shortDate(p.to)}`,cols:['Ref no','Date','Type','Employee / person','Issued by'],rows,widths:[22,12,32,26,18]}}},
+{id:'disc',n:'Warnings & disciplinary register',per:'range',build:(p)=>{const all=hrDocs(['warning','showcause']),cnt={};all.forEach(r=>{if(r.staff)cnt[r.staff]=(cnt[r.staff]||0)+1});const rows=all.filter(r=>r.date>=p.from&&r.date<=p.to).sort((a,b)=>a.date<b.date?-1:1).map(r=>[r.no,shortDate(r.date),r.name||'',r.type==='showcause'?'Show-cause notice':(r.v?.level||'Warning'),(r.v?.subject||r.v?.charge||'').slice(0,80),r.staff?cnt[r.staff]:'']);return{sub:`${shortDate(p.from)} to ${shortDate(p.to)} · last column = total warning / show-cause letters ever issued to that employee`,cols:['Ref no','Date','Employee','Type / level','Subject','Total letters'],rows,widths:[22,12,24,18,40,12],land:1}}},
+{id:'chg',n:'Increments, promotions & transfers',per:'range',build:(p)=>{const rows=hrDocs(['increment','promotion','transfer','confirm']).filter(r=>r.date>=p.from&&r.date<=p.to).sort((a,b)=>a.date<b.date?-1:1).map(r=>{const v=r.v||{};return[r.no,shortDate(r.date),r.name||'',hrTpl(r.type).n,r.type==='increment'?`${money(+v.oldSalary||0)} → ${money(+v.newSalary||0)}`:r.type==='promotion'?`${v.des||''} → ${v.newDes||''}`:r.type==='transfer'?`${v.dept||''} → ${v.toDept||''}`:'Confirmed',v.eff||v.conf?shortDate(v.eff||v.conf):'']});return{sub:`${shortDate(p.from)} to ${shortDate(p.to)}`,cols:['Ref no','Date','Employee','Type','Change','Effective'],rows,widths:[22,12,24,26,34,12],land:1}}},
+{id:'exit',n:'Exit tracker (resignation, clearance, settlement)',per:'none',build:()=>{const ex=hrEmps().filter(s=>s.status==='left'||hrDocs(['resigncc','resignform','termination']).some(r=>r.staff===s.id));const has=(sid,ty)=>hrDocs(ty).some(r=>r.staff===sid)?'Yes':'No';const rows=ex.map(s=>{const b=hrBal(s.id),ro=hrDocs(['termination']).some(r=>r.staff===s.id)?'Termination':hrDocs(['resigncc','resignform']).some(r=>r.staff===s.id)?'Resignation':'';return[s.code||'',s.name,s.des||'',s.left?shortDate(s.left):'',ro,has(s.id,['clearance']),has(s.id,['fnf']),has(s.id,['experience']),r2(b.adv+b.loan),r2(b.sec)]});return{sub:'Employees who left or have a resignation / termination record',cols:['Code','Name','Designation','Left on','Exit type','Clearance form','Final settlement','Experience cert.','Advance + loan due','Security held'],rows,widths:[8,22,16,12,14,14,14,14,16,13],land:1}}},
+{id:'gaps',n:'Missing employee information',per:'none',build:()=>{const chk=[['cnic','CNIC'],['phone','Phone'],['join','Joining date'],['des','Designation'],['dept','Department'],['addr','Address'],['father','Father name']];const rows=hrEmps().filter(s=>s.status!=='left').map(s=>{const m=chk.filter(([k])=>!s[k]).map(x=>x[1]);return m.length?[s.code||'',s.name,m.length,m.join(', ')]:null}).filter(Boolean);return{sub:'Active employees with incomplete records',cols:['Code','Name','Missing','Fields missing'],rows,widths:[8,26,9,60]}}}
+];
+let hrRepCache=null;
+function hrRepParams(){const m=$('hrRepM').value||todayISO().slice(0,7);return{ym:m,from:$('hrRepF').value||m+'-01',to:$('hrRepT').value||todayISO()}}
+function hrRenderRep(){
+  const r=HR_REP.find(x=>x.id===$('hrRep').value)||HR_REP[0];$('hrRepMW').hidden=r.per!=='month';$('hrRepFW').hidden=$('hrRepTW').hidden=r.per!=='range';
+  let d;try{d=r.build(hrRepParams())}catch(e){d={sub:'Report could not be built: '+e.message,cols:['—'],rows:[],widths:[20]}}
+  hrRepCache={r,d};$('hrRepSub').textContent=d.sub||'';
+  const isN=x=>typeof x==='number'||/^[−-]?[\d,]+(\.\d+)?%?$/.test(String(x));
+  $('hrRepTbl').tHead.innerHTML='<tr>'+d.cols.map((c,i)=>`<th${i?'':' class="l"'}>${esc(c)}</th>`).join('')+'</tr>';
+  $('hrRepTbl').tBodies[0].innerHTML=d.rows.map(row=>{const kind=row.kind||'',cells=row.cells||row;return `<tr${kind==='grp'?' class="grp"':kind==='tot'?' style="font-weight:700"':''}>${cells.map((x,i)=>`<td class="${typeof x==='number'||(i&&isN(x))?'':'l'}" style="${kind==='grp'?'background:var(--mist);font-weight:700;':''}${typeof x==='number'||(i&&isN(x))?'text-align:right':'text-align:left'}">${esc(typeof x==='number'?(Number.isInteger(x)?String(x):money(x)):x)}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${d.cols.length}" class="empty">Nothing in this report yet.</td></tr>`}
+function hrRepXls(){if(!hrRepCache||!xlsReady())return;const{r,d}=hrRepCache,wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,tableSheet(r.n,`${C.org||'QMC'} · ${d.sub||''}`,d.cols,d.rows,d.widths||d.cols.map(()=>16)),r.n.replace(/[^\w ]/g,'').slice(0,31));saveBook(wb,`QMC HR ${r.n.replace(/[^\w ]/g,'')} ${todayISO()}.xlsx`)}
+function hrRepPdf(){if(!hrRepCache)return;if(typeof window.jspdf==='undefined'){toast('PDF library is still loading','bad');return}const{r,d}=hrRepCache,o=pdfDoc(r.n,d.sub?String(d.sub).slice(0,70):'',{landscape:!!d.land}),kinds=[];const body=d.rows.map((row,i)=>{if(row.kind)kinds[i]=row.kind;return(row.cells||row).map(x=>typeof x==='number'?(Number.isInteger(x)?String(x):pm(x)):x)});tbl(o.doc,o.y,d.cols,body,{kinds});signs(o.doc,o.W,o.doc.lastAutoTable.finalY+4);savePdf(o.doc,`QMC HR ${r.n.replace(/[^\w ]/g,'')} ${todayISO()}.pdf`)}
+/* ---- wiring ---- */
+function hrShowTab(){document.querySelectorAll('#hrTabs [data-ht]').forEach(b=>b.setAttribute('aria-selected',b.dataset.ht===hrTab));document.querySelectorAll('#v-hr [data-hp]').forEach(p=>p.hidden=p.dataset.hp!==hrTab)}
+let hrInit=false;
+function renderHr(){
+  if(!$('v-hr'))return;const ok=!!role.admin;$('hrLock').hidden=ok;document.querySelectorAll('#v-hr [data-hp],#hrTabs').forEach(e=>e.hidden=!ok||(e.dataset.hp?e.dataset.hp!==hrTab:false));if(!ok)return;
+  if(!hrInit){hrInit=true;
+    const groups=[...new Set(HR_TPL.map(t=>t.g))];$('hrTpl').innerHTML=groups.map(g=>`<optgroup label="${esc(g)}">${HR_TPL.filter(t=>t.g===g).map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
+    $('hrfType').innerHTML='<option value="">All types</option>'+HR_TPL.map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('');
+    $('hrRep').innerHTML=HR_REP.map(r=>`<option value="${r.id}">${esc(r.n)}</option>`).join('');
+    const td=todayISO();$('hrRepM').value=td.slice(0,7);$('hrRepF').value=td.slice(0,8)+'01';$('hrRepT').value=td;
+    // date + signer row inside the form
+    $('hrDesc').insertAdjacentHTML('afterend',`<label>Letter date<input type="date" id="hrDate" value="${td}"></label><label>Signatory name<input id="hrSignN" placeholder="e.g. Dr Imran Qadir"></label><label class="full">Signatory designation<input id="hrSignD"></label>`);
+    const sg=hrSigner();$('hrSignN').value=sg.name||'';$('hrSignD').value=sg.des||'';
+    $('hrTpl').onchange=()=>{hrT=$('hrTpl').value;hrBuildFields();hrEmpApply();hrRegen()};
+    $('hrEmp').onchange=()=>{hrEmpId=$('hrEmp').value;if(!hrEmpId){hrVals={};hrBuildFields();return}hrEmpApply();hrDirty=false;hrRegen()};
+    $('hrF').addEventListener('input',e=>{if(e.target.id==='hrText'){hrDirty=true;hrPreview();return}if(e.target.id==='hrSignN'||e.target.id==='hrSignD'){try{localStorage.setItem('qmc-hr-sign',JSON.stringify({name:$('hrSignN').value.trim(),des:$('hrSignD').value.trim()}))}catch(x){}}hrRegen()});
+    $('hrF').addEventListener('change',e=>{if(e.target.matches('select[data-k],input[data-k]'))hrRegen()});
+    $('hrReset').onclick=()=>{hrDirty=false;hrRegen()};$('hrSave').onclick=()=>hrSaveDo(true);$('hrPdf').onclick=()=>hrSaveDo(false);
+    $('hrTabs').addEventListener('click',e=>{const b=e.target.closest('[data-ht]');if(b){hrTab=b.dataset.ht;hrShowTab();if(hrTab==='rec')hrRenderRec();if(hrTab==='rep')hrRenderRep()}});
+    ['hrfType','hrfEmp'].forEach(i=>$(i).onchange=hrRenderRec);$('hrfQ').oninput=hrRenderRec;
+    $('hrRecT').addEventListener('click',e=>{const p=e.target.closest('[data-hrp]');if(p)hrReprint(p.dataset.hrp);const d=e.target.closest('[data-hrd]');if(d&&role.admin){if(d.dataset.c){const r=HRD[d.dataset.hrd];if(r){delete HRD[r.id];write('hr/'+r.id,null);audit('HR record deleted',`${r.no} · ${r.name||''}`);hrRenderRec()}}else{d.dataset.c=1;d.textContent='Sure?'}}});
+    ['hrRep','hrRepM','hrRepF','hrRepT'].forEach(i=>$(i).onchange=hrRenderRep);$('hrRepX').onclick=hrRepXls;$('hrRepP').onclick=hrRepPdf;
+    hrBuildFields();
+  }
+  const opts=hrEmps(),sel=(id,first)=>`<option value="">${first}</option>`+opts.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.code?' · '+esc(s.code):''}${s.status==='left'?' (left)':''}</option>`).join('');
+  const cur=$('hrEmp').value;$('hrEmp').innerHTML=sel('hrEmp','— No employee (type details) —');if(cur&&ST[cur])$('hrEmp').value=cur;
+  const cf=$('hrfEmp').value;$('hrfEmp').innerHTML=sel('hrfEmp','All employees');if(cf)$('hrfEmp').value=cf;
+  hrShowTab();if(hrTab==='rec')hrRenderRec();if(hrTab==='rep')hrRenderRep();
+}
 
 /* ---- employees: Excel download / bulk upload ---- */
 const EMP_XL=[['id','ID (do not edit)'],['code','Code'],['name','Name *'],['father','Father / husband name'],['cnic','CNIC'],['phone','Phone'],['des','Designation'],['dept','Department'],['join','Joining date (YYYY-MM-DD)'],['addr','Address'],['salary','Basic salary *'],['otRate','OT rate / hour'],['loanInst','Loan installment / month'],['secMonthly','Security deduction / month'],['secTarget','Security target'],['bank','Bank / account'],['openAdv','Opening advance'],['openLoan','Opening loan'],['openSec','Opening security'],['status','Status (active / left)'],['left','Left date (YYYY-MM-DD)'],['notes','Notes']];
@@ -1971,6 +2224,7 @@ function dbTables(){
   T.doctors={cols:['id','name','specialty','hidden'],rows:Object.values(DR).map(x=>[x.id,x.name,x.spec||'',yes(x.off)])};
   T.doctor_earnings={cols:['date','head_id','head_name','doctor_id','doctor_name','amount'],rows:Object.entries(E).sort().flatMap(([d,en])=>Object.entries(en.dr||{}).flatMap(([hid,br])=>Object.entries(br||{}).map(([did,v])=>[d,hid,headById('i',hid)?.name||'',did,drName(did),+v||0])))};
   T.staff={cols:['id','code','name','father_name','cnic','phone','address','designation','department','joining_date','left_date','status','basic_salary','ot_rate','loan_installment','security_monthly','security_target','opening_advance','opening_loan','opening_security','bank','notes','advance_due','loan_due','security_held'],rows:Object.values(ST).map(x=>{const b=staffBal(x.id);return[x.id,x.code||'',x.name,x.father||'',x.cnic||'',x.phone||'',x.addr||'',x.des||'',x.dept||'',x.join||'',x.left||'',x.status||'active',+x.salary||0,+x.otRate||0,+x.loanInst||0,+x.secMonthly||0,+x.secTarget||0,+x.openAdv||0,+x.openLoan||0,+x.openSec||0,x.bank||'',x.notes||'',b.adv,b.loan,b.sec]})};
+  T.hr_letters={cols:['id','ref_no','type','date','employee_id','employee_name','issued_by'],rows:Object.values(HRD).map(r=>[r.id,r.no,hrTpl(r.type).n,r.date,r.staff||'',r.name||'',r.by||''])};
   T.staff_transactions={cols:['id','type','staff_id','staff_name','date','amount','via','note'],rows:Object.values(AV).map(v=>[v.id,SK_L[v.kind||'adv'],v.staff,staffName(v.staff),v.date,+v.amount||0,acc(v.via||'cash').name,v.note||''])};
   T.payroll={cols:['month','staff_id','staff_name','basic','paid_days','earned','extra_days','extra_amount','ot_hours','ot_amount','bonus','gross','loan','advance','security','fine','other','net_pay','posted','paid_via'],rows:Object.keys(PR).sort().flatMap(ym=>{const c=prCalc(ym);return c.rows.map(r=>[ym,r.s.id,r.s.name,r.basic,r.paidDays,r.earned,r.extraDays,r.extraAmt,r.otHours,r.otAmt,r.bonus,r.gross,r.loan,r.adv,r.sec,r.fine,r.other,r.net,yes(PR[ym].posted),acc(PR[ym].via||'cash').name])})};
   T.attendance={cols:['month','staff_id','staff_name','day','code','meaning'],rows:Object.keys(PR).sort().flatMap(ym=>Object.entries(PR[ym].att||{}).flatMap(([sid,a])=>[...a].map((ch,i)=>ch==='-'?null:[ym,sid,staffName(sid),i+1,ch,ATT_L[ch]||'']).filter(Boolean)))};
@@ -1982,7 +2236,7 @@ function dbTables(){
   T.budgets={cols:['year','head_key','head_name','monthly_budget'],rows:Object.entries(BK.bud).flatMap(([y,m])=>Object.entries(m||{}).map(([k,v])=>{const[kk,id]=k.split(':');return[y,k,headById(kk,id)?.name||'',+v||0]}))};
   return T;
 }
-const backupJSON=()=>({app:'QMC accounts',version:1,exported:new Date().toISOString(),H,C,E,M,J,CL,ST,PR,AV,AU,DR,BK});
+const backupJSON=()=>({app:'QMC accounts',version:1,exported:new Date().toISOString(),H,C,E,M,J,CL,ST,PR,AV,AU,DR,BK,HRD});
 async function dbDownload(){
   const msg=t=>{$('dbMsg').textContent=t};
   if(!xlsReady())return;
@@ -2062,7 +2316,7 @@ async function dbPick(f){
 async function dbRestore(){
   const o=pendingRestore;if(!o||!role.admin)return;$('dbConfirm').hidden=true;
   const msg=t=>{$('dbMsg').textContent=t};
-  const cols=[['doctors',DR,o.DR||{},(k,v)=>v],['entries',E,o.E,(k,v)=>({date:k,i:v.i||{},e:v.e||{},dr:v.dr||{},t:Date.now()})],['months',M,o.M||{},(k,v)=>({prev:v.prev||{}})],['jv',J,o.J||{},(k,v)=>v],['close',CL,o.CL||{},(k,v)=>v],['staff',ST,o.ST||{},(k,v)=>v],['payroll',PR,o.PR||{},(k,v)=>v],['adv',AV,o.AV||{},(k,v)=>v]];
+  const cols=[['doctors',DR,o.DR||{},(k,v)=>v],['entries',E,o.E,(k,v)=>({date:k,i:v.i||{},e:v.e||{},dr:v.dr||{},t:Date.now()})],['months',M,o.M||{},(k,v)=>({prev:v.prev||{}})],['jv',J,o.J||{},(k,v)=>v],['close',CL,o.CL||{},(k,v)=>v],['staff',ST,o.ST||{},(k,v)=>v],['payroll',PR,o.PR||{},(k,v)=>v],['adv',AV,o.AV||{},(k,v)=>v],['hr',HRD,o.HRD||{},(k,v)=>v]];
   const ops=[['config/heads',{income:o.H.income,expense:o.H.expense}],['config/coa',{accounts:o.C.accounts,start:o.C.start||'',org:o.C.org||'',addr:o.C.addr||''}]];
   if(o.BK)ops.push(['books/cheques',normBK(o.BK).chq],['books/recon',normBK(o.BK).rec],['config/budget',o.BK.bud||{}]);
   for(const[c,cur,nw,f]of cols){for(const k of Object.keys(cur))if(!(k in nw))ops.push([c+'/'+k,null]);for(const[k,v]of Object.entries(nw))ops.push([c+'/'+k,f(k,v)])}
@@ -2103,7 +2357,7 @@ $('logoFile').onchange=async()=>{const f=$('logoFile').files[0];$('logoFile').va
     const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);let data=c.toDataURL('image/png');
     if(data.length>350000){const c2=document.createElement('canvas');c2.width=w;c2.height=h;const x=c2.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);data=c2.toDataURL('image/jpeg',.88)}
     if(data.length>600000)return m('Image bohat bhari hai — chhoti image chunein.');
-    setBrand({logo:data,w,h});await write('config/brand',{logo:data,w,h});audit('Logo changed','');m('Logo save ho gaya.')}
+    setBrand({logo:data,w,h});await write('config/brand',{logo:data,w,h});audit('Logo changed','');m('Logo saved.')}
   catch(e){m('Logo save nahi hua.')}finally{URL.revokeObjectURL(url)}};
 $('logoDel').onclick=async()=>{setBrand(null);try{await write('config/brand',null);audit('Logo removed','')}catch(e){}$('logoMsg').textContent='Logo hat gaya.'};
 /*stabs-js*/
@@ -2210,7 +2464,7 @@ document.addEventListener('click',e=>{const q=e.target.closest('[data-qa]');if(!
   if(a==='find')cmdOpen()});
 const CMD_ICO={view:'M5 12h14M13 6l6 6-6 6',head:'M12 5v14M5 12h14',acc:'M4 5h16M4 10h16M4 15h10',doc:'M9 3v5a3 3 0 0 0 6 0V3',date:'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',act:'M13 2L4 14h7l-1 8 9-12h-7z'};
 const svgI=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const CMD_VIEWS=[['home','Dashboard'],['rephub','Reports centre: sab reports'],['vouchers','Payment & receipt voucher'],['banking','Banking: reconciliation & cheques'],['analysis','Books & analysis: cash book, day book, ratios, budget'],['entry','Daily entry'],['journal','Journal voucher'],['payroll','Payroll'],['doctors','Doctors'],['ledger','Ledger'],['trial','Trial balance'],['pnl','Profit & loss'],['balance','Balance sheet'],['reports','Cash flow & comparison'],['search','Search transactions'],['assets','Fixed assets'],['activity','Activity log'],['setup','Setup']];
+const CMD_VIEWS=[['home','Dashboard'],['rephub','Reports centre: sab reports'],['vouchers','Payment & receipt voucher'],['banking','Banking: reconciliation & cheques'],['analysis','Books & analysis: cash book, day book, ratios, budget'],['entry','Daily entry'],['journal','Journal voucher'],['payroll','Payroll'],['hr','HR & letters: offer, joining, resignation, termination, warning, reports'],['doctors','Doctors'],['ledger','Ledger'],['trial','Trial balance'],['pnl','Profit & loss'],['balance','Balance sheet'],['reports','Cash flow & comparison'],['search','Search transactions'],['assets','Fixed assets'],['activity','Activity log'],['setup','Setup']];
 function cmdDate(q){
   const t=todayISO();q=q.trim().toLowerCase();
   if(/^(today|aaj)$/.test(q))return t;if(/^(yesterday|kal)$/.test(q))return addDays(t,-1);
@@ -2336,7 +2590,7 @@ async function connect(){
   who();
   db=await window.claude.use('db');
   if(!db){clearTimeout(slow);local=true;lsLoad();ready=true;status('Saving in this browser only');renderAll();return}
-  const need=['h','c','m','j','e','cl','st','pr','av','au','dr'],seen=new Set();
+  const need=['h','c','m','j','e','cl','st','pr','av','au','dr','hr'],seen=new Set();
   const done=k=>{seen.add(k);bump();if(seen.size>=need.length&&!ready){ready=true;clearTimeout(slow);status('All changes saved');renderAll()}else if(ready)renderView()};
   const fail=()=>{clearTimeout(slow);status('Storage not reachable — changes may not save')};
   const coll=(name,key,fn)=>db.collection(name).onSnapshot(s=>{fn(s.docs);done(key)},fail);
@@ -2348,6 +2602,7 @@ async function connect(){
   coll('doctors','dr',ds=>{DR={};ds.forEach(x=>{DR[x.id]={...x.data(),id:x.id}})});
   coll('staff','st',ds=>{ST={};ds.forEach(x=>{ST[x.id]={...x.data(),id:x.id}})});
   coll('payroll','pr',ds=>{PR={};ds.forEach(x=>{const d=x.data();PR[x.id]={...d,rows:JSON.parse(JSON.stringify(d.rows||{}))}})});
+  coll('hr','hr',ds=>{HRD={};ds.forEach(x=>{HRD[x.id]={...x.data(),id:x.id}})});
   coll('adv','av',ds=>{AV={};ds.forEach(x=>{AV[x.id]={...x.data(),id:x.id}})});
   db.doc('books/cheques').onSnapshot(s=>{BK.chq=normBK({chq:s.exists?s.data():null}).chq;bump();if(ready)renderView()},()=>{});
   db.doc('config/brand').onSnapshot(s=>{setBrand(s.exists?s.data():null)},()=>{});
