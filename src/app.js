@@ -438,6 +438,7 @@ function jvSave(){
 let prYm='',prBusy=false,prTab='sheet',empEdit=null,attTimer=0;
 function renderPayroll(){if(prBusy)return;prBusy=true;try{renderPayroll_()}finally{prBusy=false}}
 function renderPayroll_(){
+  if(isHr()){prTab='emp';document.querySelectorAll('.ptabs,#prNote,#v-payroll .vh .foot').forEach(e=>e.hidden=true)}
   if(!prYm)prYm=month;$('prMonth').value=prYm;$('prHead').textContent='Payroll · '+ymName(prYm);
   document.querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pt===prTab));
   document.querySelectorAll('[data-pp]').forEach(d=>d.hidden=d.dataset.pp!==prTab);
@@ -2563,7 +2564,7 @@ function start(s){
 }
 /* ---------- viewer role: reports, P&L and daily records only ---------- */
 const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
-const HR_V=new Set(['hr','rephub','setup']);
+const HR_V=new Set(['hr','rephub','setup','payroll','doctors']);
 const isHr=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='hr')||!!window.__hr}catch(e){return !!window.__hr}};
 const curRole=()=>{try{return (typeof appUser!=='undefined'&&appUser&&appUser.role)||window.__role||''}catch(e){return window.__role||''}};
 const restricted=()=>isViewer()||isHr()||curRole()==='director';
