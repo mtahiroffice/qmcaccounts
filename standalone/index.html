@@ -6,7 +6,7 @@
 <title>QMC accounts</title>
 <meta name="claude:search" content="A hospital accounts app with a dashboard, fast keyboard entry of daily income and expenses by head, day close with cash count and locking, journal vouchers, staff payroll with advances, ledgers, trial balance, profit and loss, balance sheet, cash flow, month comparison, search and an activity log. Vouchers, receipts and salary sheets download as PDF, and all books download as Excel. Also called a cash book, day book or clinic accounting system.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ee);--mute:light-dark(#5a6168,#9db3a8);--line:light-dark(#dfe5e2,#1f3329);--mist:light-dark(#eafaf2,#0d2018);--g:#00a862;--gd:light-dark(#007a47,#3fd894);--red:light-dark(#c0261d,#ff7a6e);--card:light-dark(#fff,#0b1a13);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--warn:light-dark(#8a5a00,#f2c14e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -80,8 +80,8 @@ body.locked>header,body.locked>section,body.locked>nav,body.locked>.pbar,body.lo
   <div class="shell">
     <div class="gside">
       <div><div class="glogo" id="gLogo"><i>Q</i></div><h1>QMC accounts</h1><p id="gOrg">Qadir Medical Complex · hospital accounts</p></div>
-      <ul><li>Har user ka apna username aur password</li><li>Role ke hisaab se ijazat: Admin, Accountant, Viewer</li><li>5 ghalat koshishon par 5 minute ka lock</li><li>15 minute kaam na hone par khud logout</li><li>Har login aur logout ka record</li></ul>
-      <p class="hint" style="color:#eafaf2aa">Password mehfooz (PBKDF2) shakal mein save hota hai</p>
+      <ul><li>Your own username and password</li><li>Access follows your role</li><li>Locks after repeated wrong passwords</li><li>Signs out after 15 idle minutes</li><li>Every sign-in is recorded</li></ul><div class="gart" aria-hidden="true"><svg class="ecg" viewBox="0 0 600 120" preserveAspectRatio="none"><path class="e0" pathLength="1000" d="M0 70 H110 l12-9 l12 9 H178 l9 8 l14-60 l16 98 l12-46 H292 l14-15 l16 15 H410 l9 6 l12-42 l12 76 l10-40 H600"/><path class="e1" pathLength="1000" d="M0 70 H110 l12-9 l12 9 H178 l9 8 l14-60 l16 98 l12-46 H292 l14-15 l16 15 H410 l9 6 l12-42 l12 76 l10-40 H600"/></svg><svg class="bars" viewBox="0 0 280 70"><rect class="b" style="--i:0" x="0" y="52" width="12" height="18" rx="3"/><rect class="b" style="--i:1" x="20" y="44" width="12" height="26" rx="3"/><rect class="b" style="--i:2" x="40" y="48" width="12" height="22" rx="3"/><rect class="b" style="--i:3" x="60" y="36" width="12" height="34" rx="3"/><rect class="b" style="--i:4" x="80" y="40" width="12" height="30" rx="3"/><rect class="b" style="--i:5" x="100" y="28" width="12" height="42" rx="3"/><rect class="b" style="--i:6" x="120" y="32" width="12" height="38" rx="3"/><rect class="b" style="--i:7" x="140" y="20" width="12" height="50" rx="3"/><rect class="b" style="--i:8" x="160" y="24" width="12" height="46" rx="3"/><rect class="b" style="--i:9" x="180" y="12" width="12" height="58" rx="3"/><rect class="b" style="--i:10" x="200" y="16" width="12" height="54" rx="3"/><rect class="b" style="--i:11" x="220" y="6" width="12" height="64" rx="3"/><rect class="b" style="--i:12" x="240" y="10" width="12" height="60" rx="3"/><rect class="b hot" style="--i:13" x="260" y="2" width="12" height="68" rx="3"/></svg></div>
+      <p class="hint">Passwords are stored as a salted hash (PBKDF2)</p>
     </div>
     <div class="gmain">
       <div id="gLoading"><h2>Connecting…</h2><p class="sub">Data load ho raha hai.</p></div>
@@ -108,6 +108,8 @@ body.locked>header,body.locked>section,body.locked>nav,body.locked>.pbar,body.lo
     </div>
   </div>
 </div>
+<div id="splash" aria-hidden="true"><div class="sp-in"><svg class="sp-ecg" viewBox="0 0 600 120" preserveAspectRatio="none"><path pathLength="1000" d="M0 70 H110 l12-9 l12 9 H178 l9 8 l14-60 l16 98 l12-46 H292 l14-15 l16 15 H410 l9 6 l12-42 l12 76 l10-40 H600"/></svg><div class="sp-logo"><i>Q</i></div><h2>QMC accounts</h2><p>Qadir Medical Complex</p></div><div class="sp-bar"><i></i></div></div>
+<script>(function(){var s=document.getElementById('splash');if(!s)return;var seen=0;try{seen=sessionStorage.getItem('qmcSplash')}catch(e){}if(seen){s.remove();return}try{sessionStorage.setItem('qmcSplash','1')}catch(e){}var rm=false;try{rm=matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){}var done=false;function end(){if(done)return;done=true;s.classList.add('out');setTimeout(function(){if(s.parentNode)s.remove()},650)}setTimeout(end,rm?350:2700);s.addEventListener('click',end);document.addEventListener('keydown',end,{once:true})})();</script>
 <div id="idle" hidden role="alertdialog" aria-modal="true" aria-labelledby="idleT">
   <div class="mbox" style="width:min(360px,100%);text-align:center;padding:24px">
     <h3 id="idleT" style="margin:0">Kaafi der se koi kaam nahi hua</h3>
@@ -4231,5 +4233,54 @@ const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
+<style id="gateX">
+#gate{background:radial-gradient(1000px 640px at 6% 0,#0e5560 0,transparent 60%),radial-gradient(800px 560px at 100% 100%,#3b2040 0,transparent 55%),#041b22}
+#gate::before{background:#1fb5a0;opacity:.24}#gate::after{background:#ff6b5e;opacity:.14}
+#gate .shell{border-radius:30px;min-height:640px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+#gate .gside{background:linear-gradient(170deg,#08323d 0%,#041b22 100%);padding:44px 40px 34px;justify-content:flex-start;gap:26px}
+#gate .gside::after{background:radial-gradient(circle,#ff6b5e30,transparent 70%)}
+#gate h1,#gate h2{font-family:"Bricolage Grotesque","Space Grotesk",Inter,sans-serif}
+#gate .gside h1{background:none;-webkit-text-fill-color:#fff;color:#fff;font-weight:700;letter-spacing:-.03em;font-size:clamp(34px,4.2vw,52px)}
+#gate .gside p{color:#a9d2cc}
+#gate .glogo{animation:glpulse 2.8s ease-out infinite;box-shadow:0 12px 30px #0006,0 0 0 4px #ffffff22}
+@keyframes glpulse{0%{box-shadow:0 12px 30px #0006,0 0 0 4px #ffffff22,0 0 0 4px #ff6b5e88}70%,100%{box-shadow:0 12px 30px #0006,0 0 0 4px #ffffff22,0 0 0 22px #ff6b5e00}}
+#gate .gart{margin-top:auto;display:grid;gap:14px}
+#gate .ecg{width:100%;height:96px;overflow:visible}
+#gate .ecg path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#gate .ecg .e0{stroke:#ffffff26;stroke-width:2}
+#gate .ecg .e1{stroke:#ff6b5e;stroke-width:3;stroke-dasharray:150 850;filter:drop-shadow(0 0 6px #ff6b5ecc);animation:scan 3.4s linear infinite}
+@keyframes scan{from{stroke-dashoffset:150}to{stroke-dashoffset:-850}}
+#gate .bars{justify-self:start;width:min(280px,100%);height:64px;overflow:visible}
+#gate .bars .b{fill:#2ec4b6;opacity:.75;transform-box:fill-box;transform-origin:50% 100%;animation:grow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.25s + var(--i)*60ms)}
+#gate .bars .hot{fill:#ff6b5e;opacity:1}
+@keyframes grow{from{transform:scaleY(.04)}}
+#gate .gside ul{gap:10px;font-size:14.5px}
+#gate .gside li{background:none;border:0;padding:0;backdrop-filter:none;color:#c6e6e0;gap:12px}
+#gate .gside li::before{content:"";width:6px;height:6px;border-radius:50%;background:#ff6b5e;margin:0;flex:none}
+#gate .gside .hint{color:#8fb9b3!important}
+#gate .gside .hint::before{display:none}
+#gate label.f{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:600}
+#gate input:not([type=checkbox]){border-radius:12px}
+#gate .primary#gBtn,#gate .primary#gsBtn{background:#0a3b46;border:1px solid #1d6a78;box-shadow:0 12px 28px #0a3b4655}
+#gate .primary#gBtn::after,#gate .primary#gsBtn::after{content:"";width:26px;height:16px;background:#ff8a7e;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 9h5l3-7 4 12 3-8 2 3h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 9h5l3-7 4 12 3-8 2 3h7'/%3E%3C/svg%3E") center/contain no-repeat}
+#gate .primary#gBtn:hover:not(:disabled),#gate .primary#gsBtn:hover:not(:disabled){background:#0d4b59;box-shadow:0 16px 34px #0a3b4677}
+#gate :is(button,input,a):focus-visible{outline:3px solid #ff8a7e;outline-offset:2px}
+@media(max-width:720px){#gate{padding-top:56px}#gate .shell{min-height:0;grid-template-columns:1fr}#gate .gside{padding:24px;gap:14px}#gate .gart{margin-top:0}#gate .ecg{height:56px}#gate .bars{height:36px}}
+#splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:radial-gradient(900px 600px at 50% 40%,#0b4753 0,transparent 65%),#041b22;color:#fff;transition:opacity .6s ease,transform .6s ease,visibility 0s .6s;cursor:pointer}
+#splash.out{opacity:0;transform:scale(1.04);visibility:hidden;pointer-events:none}
+#splash .sp-in{display:grid;justify-items:center;gap:0;width:min(560px,90vw);text-align:center}
+#splash .sp-ecg{width:100%;height:120px;overflow:visible}
+#splash .sp-ecg path{fill:none;stroke:#ff6b5e;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-dasharray:1000;stroke-dashoffset:0;filter:drop-shadow(0 0 8px #ff6b5ecc);animation:spdraw 1.5s cubic-bezier(.6,0,.3,1) both}
+@keyframes spdraw{from{stroke-dashoffset:1000}}
+#splash .sp-logo{width:84px;height:84px;margin-top:-6px;border-radius:24px;background:#fff;display:grid;place-items:center;box-shadow:0 18px 44px #0008;animation:splogo .7s cubic-bezier(.2,1.3,.4,1) 1.25s both}
+#splash .sp-logo i{font:700 44px "Bricolage Grotesque","Space Grotesk",sans-serif;font-style:normal;color:#0a3b46}
+@keyframes splogo{from{opacity:0;transform:scale(.4) rotate(-10deg)}}
+#splash h2{margin:22px 0 0;font:700 clamp(30px,6vw,44px)/1 "Bricolage Grotesque","Space Grotesk",sans-serif;letter-spacing:-.03em;animation:spup .6s ease 1.55s both}
+#splash p{margin:8px 0 0;color:#a9d2cc;font-size:15px;animation:spup .6s ease 1.7s both}
+@keyframes spup{from{opacity:0;transform:translateY(10px)}}
+#splash .sp-bar{position:absolute;left:50%;bottom:9vh;width:min(220px,50vw);height:3px;transform:translateX(-50%);background:#ffffff1f;border-radius:3px;overflow:hidden}
+#splash .sp-bar i{display:block;height:100%;background:#ff6b5e;transform-origin:0 50%;animation:spbar 2.5s cubic-bezier(.5,0,.2,1) both}
+@keyframes spbar{from{transform:scaleX(0)}}
+</style>
 </body>
 </html>
