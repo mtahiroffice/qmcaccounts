@@ -6,6 +6,9 @@ export const vRole = v.union(
   v.literal("admin"),
   v.literal("accountant"),
   v.literal("viewer"),
+  v.literal("director"),
+  v.literal("manager"),
+  v.literal("accounts_manager"),
   v.literal("hr"),
   v.literal("pending"),
 );

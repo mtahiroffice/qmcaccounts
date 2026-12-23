@@ -6,6 +6,9 @@ import { TABLES, extraColumns, isColl } from "./lib/tables";
 import type { Coll } from "./lib/tables";
 
 const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors"]);
+// The accounts manager may also change payroll, employee and doctor records (never settings).
+const ACCOUNTS_MANAGER_OK = new Set<string>(["staff", "payroll", "doctors"]);
+const acm = (role: string, coll: string) => role === "accounts_manager" && ACCOUNTS_MANAGER_OK.has(coll);
 const KEY_RE = /^[A-Za-z0-9_.:@+~-]{1,200}$/;
 const MAX_PER_COLLECTION = 12000;
 
@@ -76,7 +79,7 @@ export const set = mutation({
     const admin = atLeast(me.role, "admin") || (me.role === "hr" && (coll === "hr" || coll === "audit"));
     const existing = await findRecord(ctx, coll, key);
     if (!admin) {
-      if (ADMIN_ONLY.has(coll)) forbidden("Sirf owner/admin ye badal sakte hain");
+      if (ADMIN_ONLY.has(coll) && !acm(me.role, coll)) forbidden("Sirf owner/admin ye badal sakte hain");
       if (coll === "close" && existing !== null) forbidden("Band din sirf owner/admin badal sakte hain");
       const newDate = dateOf(coll, key, data);
       const oldDate = existing ? dateOf(coll, key, existing.data) : undefined;
@@ -107,8 +110,8 @@ export const remove = mutation({
     const existing = await findRecord(ctx, coll, key);
     if (existing === null) return null;
     if (!atLeast(me.role, "admin") && !(me.role === "hr" && coll === "hr")) {
-      if (coll !== "entries") forbidden("Delete sirf owner/admin kar sakte hain");
-      if (await isLocked(ctx, key)) forbidden("Ye din band hai");
+      if (coll !== "entries" && !acm(me.role, coll)) forbidden("Delete sirf owner/admin kar sakte hain");
+      if (coll === "entries" && (await isLocked(ctx, key))) forbidden("Ye din band hai");
     }
     await (ctx.db as any).delete(existing._id);
     await ctx.db.insert("changeLog", { coll, key, action: "delete", before: existing.data, userId: me.userId });

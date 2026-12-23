@@ -443,19 +443,19 @@ function renderPayroll_(){
   document.querySelectorAll('[data-pp]').forEach(d=>d.hidden=d.dataset.pp!==prTab);
   $('prVia').innerHTML=accOptions(PR[prYm]?.via||'cash',moneyAccs)+`<option value="pay_sal"${PR[prYm]?.via==='pay_sal'?' selected':''}>Salaries Payable (baad mein adaigi)</option>`;
   const c=prCalc(prYm),posted=!!c.p.posted;
-  $('prVia').disabled=!role.admin||!ready||posted;
+  $('prVia').disabled=!payOk()||!ready||posted;
   const unm=c.rows.filter(r=>r.unmarked).length;
   $('prNote').innerHTML=posted?`<div class="note ok">Posted on ${shortDate(monthEnd(prYm))}: Dr Salaries &amp; Wages ${money(c.gross-c.other)}${c.adv?` · Cr Staff Advances ${money(c.adv)}`:''}${c.loan?` · Cr Staff Loans ${money(c.loan)}`:''}${c.sec?` · Cr Security Deposits ${money(c.sec)}`:''}${c.fine?` · Cr Staff Fines ${money(c.fine)}`:''} · Cr ${esc(acc(c.p.via||'cash').name)} ${money(c.net)}. Badlaav ke liye pehle Unpost karein.</div>`:
     (unm?`<div class="note">${unm} employee${unm>1?'s':''} ki haazri mukammal nahi — <button data-pt="att" style="min-height:32px">Attendance</button> mein khali din mark karein.</div>`:'')+(Object.keys(ST).length?'':'<div class="note info">Pehle "Employees" tab mein staff add karein.</div>');
   if(prTab==='sheet')renderPrSheet(c);if(prTab==='att')renderAtt(c);if(prTab==='emp')renderEmp();if(prTab==='loan')renderLoans();if(prTab==='stmt')renderStmt();
 }
 function renderPrSheet(c){
-  const posted=!!c.p.posted,ed=role.admin&&ready&&!posted;
+  const posted=!!c.p.posted,ed=payOk()&&ready&&!posted;
   const inpP=r=>`<input data-pr="${esc(r.s.id)}" data-f="paidDays" inputmode="decimal" value="${r.paidManual?esc(r.paidDays):''}" placeholder="manual"${ed?'':' disabled'} aria-label="Paid days manual ${esc(r.s.name)}">`;
   const inp=(r,f,v)=>`<input data-pr="${esc(r.s.id)}" data-f="${f}" inputmode="decimal" value="${v?esc(v):''}"${ed?'':' disabled'} aria-label="${f} ${esc(r.s.name)}">`;
   $('prT').tBodies[0].innerHTML=c.rows.map(r=>`<tr><td class="l nm"><b>${esc(r.s.name)}</b><span class="pdays">${esc(r.s.des||'')}${r.s.code?' · '+esc(r.s.code):''}</span></td><td>${money(r.basic)}</td><td>${r.legacy?money(r.paidDays):`${r.paidDays}/${r.dim}`}<span class="pdays">${r.legacy?'(purana hisaab)':`P${r.cnt.P} A${r.cnt.A} L${r.cnt.L} H${r.cnt.H} O${r.cnt.O}${r.unmarked?` · <span class="neg">${r.unmarked} khali</span>`:''}`}</span>${inpP(r)}${r.paidManual?'<span class="pdays">manual days</span>':''}</td><td>${money(r.earned)}</td><td>${inp(r,'extraDays',r.extraDays)}<span class="pdays">${r.extraAmt?money(r.extraAmt):'@ '+money(r.perDay)+'/din'}${!r.legacy&&r.cnt.X&&!r.extraManual?' · haazri se':''}</span></td><td>${inp(r,'otHours',r.otHours)}<span class="pdays">@ ${money(r.otRate)}</span></td><td>${r.otAmt?money(r.otAmt):''}</td><td>${inp(r,'bonus',r.bonus)}</td><td><b>${money(r.gross)}</b></td><td>${inp(r,'loan',r.loan)}<span class="pdays">${balTip(r.mb.open.loan,r.mb.given.loan)} → ${money(r.after.loan)}</span></td><td>${inp(r,'adv',r.adv)}<span class="pdays">${balTip(r.mb.open.adv,r.mb.given.adv)} → ${money(r.after.adv)}</span></td><td>${inp(r,'sec',r.sec)}<span class="pdays">${balTip(r.mb.open.sec,r.mb.given.secIn-r.mb.given.secOut)} → ${money(r.after.sec)}</span></td><td>${inp(r,'fine',r.fine)}</td><td>${inp(r,'other',r.other)}</td><td><b class="${r.net<0?'neg':''}">${money(r.net)}</b></td></tr>`).join('')||'<tr><td colspan="15" class="empty">Is mahine koi active employee nahi.</td></tr>';
   $('prT').tFoot.innerHTML=`<tr><td>Total (${c.rows.length})</td><td>${money(c.basic)}</td><td></td><td>${money(c.earned)}</td><td>${money(c.extraAmt)}</td><td>${c.otHours||''}</td><td>${money(c.otAmt)}</td><td>${money(c.bonus)}</td><td>${money(c.gross)}</td><td>${money(c.loan)}</td><td>${money(c.adv)}</td><td>${money(c.sec)}</td><td>${money(c.fine)}</td><td>${money(c.other)}</td><td>${money(c.net)}</td></tr>`;
-  $('prPost').textContent=posted?'Unpost (edit)':'Post payroll';$('prPost').disabled=!role.admin||!ready||isLocked(monthEnd(prYm));
+  $('prPost').textContent=posted?'Unpost (edit)':'Post payroll';$('prPost').disabled=!payOk()||!ready||isLocked(monthEnd(prYm));
 }
 const balTip=(o,g)=>`pichla ${money(o)}${g?(g>0?' + ':' − ')+money(Math.abs(g)):''}`;
 function renderAtt(c){
@@ -475,7 +475,7 @@ function attSet(sid,d,ch){
   clearTimeout(attTimer);attTimer=setTimeout(()=>{savePayroll();$('attMsg').textContent='Saved'},600);$('attMsg').textContent='Saving…';
 }
 function renderEmp(){
-  const showLeft=$('empShowLeft').checked,ad=role.admin&&ready;
+  const showLeft=$('empShowLeft').checked,ad=payOk()&&ready;
   const list=Object.values(ST).filter(s=>showLeft||(!s.off&&s.status!=='left')).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
   $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
@@ -652,7 +652,7 @@ function renderAssets(){
   $('faT').tFoot.innerHTML=`<tr><td>Total</td><td>${money(tot)}</td><td></td><td>${money(td)}</td><td>${money(ad)}</td><td>${money(tot-ad)}</td></tr>`;
   const done=J['dep-'+y];
   $('faPost').textContent=(done?`Depreciation ${y} dobara post karein`:`Depreciation ${y} post karein`)+` (${money(td)})`;
-  $('faPost').disabled=!role.admin||!ready||isLocked(end);
+  $('faPost').disabled=!payOk()||!ready||isLocked(end);
   $('faMsg').textContent=done?`${done.no} already posted: ${money(done.lines[0]?.dr)}. Dobara post karne se purana replace hoga.`:'31 December ko JV banega: Dr Depreciation Expense, Cr Accumulated Depreciation.';
 }
 
@@ -1585,7 +1585,7 @@ function renderRephub(){
   if(!$('rhBody'))return;
   const q=($('rhQ').value||'').trim().toLowerCase();$('rhSub').textContent=perText();
   const card=x=>`<div class="rhc"><b>${esc(x.n)}</b><p>${esc(x.d)}</p>${x.sel?`<select data-rhacc aria-label="Account">${accOptions(hubAcc)}</select>`:''}<div class="foot"><button type="button" data-rh="open" data-id="${x.id}">Open</button>${x.o?'':`<button type="button" data-rh="xls" data-id="${x.id}">Excel</button><button type="button" data-rh="pdf" data-id="${x.id}">PDF</button>`}</div></div>`;
-  const html=HUB.map(g=>{const its=g.items.filter(x=>(!restricted()||allowedV().has(x.v))&&(!q||(x.n+' '+x.d).toLowerCase().includes(q)));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
+  const html=HUB.map(g=>{const its=g.items.filter(x=>okV(x.v)&&(!q||(x.n+' '+x.d).toLowerCase().includes(q)));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
   $('rhBody').innerHTML=html||'<p class="hint">Koi report nahi mili.</p>';
   const s=$('rhBody').querySelector('[data-rhacc]');if(s)s.value=hubAcc;
 }
@@ -1633,7 +1633,7 @@ function renderView(){
 function renderAll(){bump();renderView();shellNotify()}
 function showView(){
   const h=location.hash.slice(1);
-  if(restricted()&&!allowedV().has(h)){location.hash=isHr()?'hr':'rephub';return}view=VIEWS.includes(h)?h:'home';
+  if(!okV(h)){location.hash=homeV();return}view=VIEWS.includes(h)?h:'home';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
   document.querySelectorAll('nav a, .bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});;shellUpdate();
   $('pbar').hidden=!['rephub','journal','vouchers','analysis','doctors','ledger','trial','pnl','balance','reports','search','assets'].includes(view);
@@ -1936,7 +1936,7 @@ function hrBuild(t,v,date,no,text,sig){const c=hrCtx(no,date);c.signName=sig?.na
 function hrPreview(){const{t,v,date}=hrCurrent();const sg=hrSigner(),b=hrBuild(t,v,date,'(ref no. is assigned on save)',t.letter?$('hrText').value:'',sg);$('hrPaper').innerHTML=hrHtml(b.blocks,t.n.toUpperCase(),b.c)}
 function hrFname(t,name,no){return `${t.n} ${name||''} ${no||''}`.replace(/[^\w\u0600-\u06FF .-]/g,'').replace(/\s+/g,' ').trim()+'.pdf'}
 async function hrSaveDo(save){
-  const msg=x=>{$('hrMsg').textContent=x};const{t,v,date}=hrCurrent();
+  const msg=x=>{$('hrMsg').textContent=x};if(!hrW())return msg('You do not have permission to issue HR letters.');const{t,v,date}=hrCurrent();
   if(!v.name&&t.fields.some(f=>f.k==='name')){msg('Enter a name or choose an employee.');return}
   const text=t.letter?$('hrText').value:'',sg=hrSigner();let no='(not saved)',extra='';
   if(save){
@@ -1953,7 +1953,7 @@ function hrRenderRec(){
   if(!$('hrRecT'))return;const ft=$('hrfType').value,fe=$('hrfEmp').value,q=$('hrfQ').value.trim().toLowerCase();
   const list=Object.values(HRD).filter(r=>(!ft||r.type===ft)&&(!fe||r.staff===fe)&&(!q||(r.no+' '+r.name).toLowerCase().includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.t-a.t);
   $('hrfCount').textContent=`${list.length} record${list.length===1?'':'s'}`;
-  $('hrRecT').tBodies[0].innerHTML=list.map(r=>`<tr><td class="l"><b>${esc(r.no)}</b></td><td>${esc(shortDate(r.date))}</td><td class="l">${esc(hrTpl(r.type).n)}</td><td class="l">${esc(r.name||'')}</td><td class="l">${esc(r.by||'')}</td><td><button type="button" data-hrp="${esc(r.id)}">PDF</button> <button type="button" data-hrd="${esc(r.id)}"${role.admin||isHr()?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No HR records yet.</td></tr>'}
+  $('hrRecT').tBodies[0].innerHTML=list.map(r=>`<tr><td class="l"><b>${esc(r.no)}</b></td><td>${esc(shortDate(r.date))}</td><td class="l">${esc(hrTpl(r.type).n)}</td><td class="l">${esc(r.name||'')}</td><td class="l">${esc(r.by||'')}</td><td><button type="button" data-hrp="${esc(r.id)}">PDF</button> <button type="button" data-hrd="${esc(r.id)}"${hrW()?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No HR records yet.</td></tr>'}
 function hrReprint(id){const r=HRD[id];if(!r)return;const t=hrTpl(r.type),v={...r.v,_id:r.staff},sg=hrSigner();const b=hrBuild(t,v,r.date,r.no,r.text,{name:r.signName||sg.name,des:sg.des});hrPdf(b.blocks,t.n.toUpperCase(),b.c,hrFname(t,r.name,r.no))}
 /* ---- reports ---- */
 const hrEmps=()=>Object.values(ST).filter(s=>!s.off).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
@@ -1996,7 +1996,7 @@ function hrRepPdf(){if(!hrRepCache)return;if(typeof window.jspdf==='undefined'){
 function hrShowTab(){document.querySelectorAll('#hrTabs [data-ht]').forEach(b=>b.setAttribute('aria-selected',b.dataset.ht===hrTab));document.querySelectorAll('#v-hr [data-hp]').forEach(p=>p.hidden=p.dataset.hp!==hrTab)}
 let hrInit=false;
 function renderHr(){
-  if(!$('v-hr'))return;const ok=!!(role.admin||isHr());$('hrLock').hidden=ok;document.querySelectorAll('#v-hr [data-hp],#hrTabs').forEach(e=>e.hidden=!ok||(e.dataset.hp?e.dataset.hp!==hrTab:false));if(!ok)return;
+  if(!$('v-hr'))return;const ok=hrV(),wr=hrW();$('hrLock').hidden=ok;if(!wr&&hrTab==='make')hrTab='rep';document.querySelectorAll('#v-hr [data-hp],#hrTabs').forEach(e=>e.hidden=!ok||(e.dataset.hp?e.dataset.hp!==hrTab:false));const mk=document.querySelector('#hrTabs [data-ht="make"]');if(mk)mk.hidden=!wr;if(!ok)return;
   if(!hrInit){hrInit=true;
     const groups=[...new Set(HR_TPL.map(t=>t.g))];$('hrTpl').innerHTML=groups.map(g=>`<optgroup label="${esc(g)}">${HR_TPL.filter(t=>t.g===g).map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
     $('hrfType').innerHTML='<option value="">All types</option>'+HR_TPL.map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('');
@@ -2012,7 +2012,7 @@ function renderHr(){
     $('hrReset').onclick=()=>{hrDirty=false;hrRegen()};$('hrSave').onclick=()=>hrSaveDo(true);$('hrPdf').onclick=()=>hrSaveDo(false);
     $('hrTabs').addEventListener('click',e=>{const b=e.target.closest('[data-ht]');if(b){hrTab=b.dataset.ht;hrShowTab();if(hrTab==='rec')hrRenderRec();if(hrTab==='rep')hrRenderRep()}});
     ['hrfType','hrfEmp'].forEach(i=>$(i).onchange=hrRenderRec);$('hrfQ').oninput=hrRenderRec;
-    $('hrRecT').addEventListener('click',e=>{const p=e.target.closest('[data-hrp]');if(p)hrReprint(p.dataset.hrp);const d=e.target.closest('[data-hrd]');if(d&&(role.admin||isHr())){if(d.dataset.c){const r=HRD[d.dataset.hrd];if(r){delete HRD[r.id];write('hr/'+r.id,null);audit('HR record deleted',`${r.no} · ${r.name||''}`);hrRenderRec()}}else{d.dataset.c=1;d.textContent='Sure?'}}});
+    $('hrRecT').addEventListener('click',e=>{const p=e.target.closest('[data-hrp]');if(p)hrReprint(p.dataset.hrp);const d=e.target.closest('[data-hrd]');if(d&&hrW()){if(d.dataset.c){const r=HRD[d.dataset.hrd];if(r){delete HRD[r.id];write('hr/'+r.id,null);audit('HR record deleted',`${r.no} · ${r.name||''}`);hrRenderRec()}}else{d.dataset.c=1;d.textContent='Sure?'}}});
     ['hrRep','hrRepM','hrRepF','hrRepT'].forEach(i=>$(i).onchange=hrRenderRep);$('hrRepX').onclick=hrRepXls;$('hrRepP').onclick=hrRepPdf;
     hrBuildFields();
   }
@@ -2089,7 +2089,7 @@ async function empXlParse(file){
     `<div class="foot" style="margin-top:8px">${plan.length?'<button class="primary" type="button" id="empXlApply">Apply '+plan.length+' changes</button>':''}<button type="button" id="empXlCancel">Cancel</button></div>`;
 }
 function empXlApply(){
-  if(!empXlPlan||!empXlPlan.length||!role.admin||!ready)return;
+  if(!empXlPlan||!empXlPlan.length||!payOk()||!ready)return;
   let n=0,nw=0;empXlPlan.forEach(p=>{ST[p.id]=p.doc;write('staff/'+p.id,p.doc);n++;if(p.isNew)nw++});
   audit('Employees bulk update (Excel)',`${n} employees · ${nw} new · ${n-nw} updated`);
   empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value='';bump();renderPayroll();toast?.(`${n} employees saved`,'good');
@@ -2164,7 +2164,7 @@ function renderDoctors(){
   const cur=$('drSel').value||rows[0]?.id||'';
   $('drSel').innerHTML=rows.map(r=>r.id).map(id=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(drName(id))}</option>`).join('');
   renderDrDetail();
-  const ad=role.admin&&ready;
+  const ad=payOk()&&ready;
   $('drList').innerHTML=Object.values(DR).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<div class="stf" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto"><input data-dr="${esc(x.id)}" data-f="name" value="${esc(x.name)}" aria-label="Doctor name"${ad?'':' disabled'}><input data-dr="${esc(x.id)}" data-f="spec" value="${esc(x.spec||'')}" aria-label="Specialty"${ad?'':' disabled'}><button data-drhide="${esc(x.id)}"${ad?'':' disabled'}>${x.off?'Show':'Hide'}</button></div>`).join('')||'<p class="hint">Abhi koi doctor nahi.</p>';
   ['ndName','ndSpec','ndAdd'].forEach(i=>$(i).disabled=!ad);
 }
@@ -2477,7 +2477,7 @@ let cmdItems=[],cmdIx=0;
 function cmdBuild(q){
   const s=q.trim().toLowerCase(),w=s.split(/\s+/).filter(Boolean),hit=t=>w.every(x=>t.toLowerCase().includes(x));const out=[];
   const d=cmdDate(s);if(d)out.push({g:'Date',k:'date',t:'Open '+longDate(d),sub:'Daily entry',run:()=>{location.hash='entry';setDate(d)}});
-  CMD_VIEWS.forEach(([v,n])=>{if(restricted()&&!allowedV().has(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
+  CMD_VIEWS.forEach(([v,n])=>{if(!okV(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
   const acts=[['Naya payment voucher',()=>{location.hash='vouchers';vNew('pay')}],['Naya receipt voucher',()=>{location.hash='vouchers';vNew('rcv')}],['Naya bank payment voucher',()=>{location.hash='vouchers';vNew('bpv')}],['Naya bank receipt voucher',()=>{location.hash='vouchers';vNew('brv')}],['Bank reconciliation',()=>{location.hash='banking';bkTab='rec';renderBanking(1)}],['Cheque register',()=>{location.hash='banking';bkTab='chq';renderBanking(1)}],['Budget vs actual',()=>{location.hash='analysis';anTab='budget';renderAnalysis(1)}],['Logout (data safe)',()=>document.querySelector('[data-logout]').click()],['Nayi entry (aaj)',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}],['Naya journal voucher',()=>{location.hash='journal';jvNew()}],['Aaj ka din band karein',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{if(!isLocked(todayISO()))openClose()},50)}],['Day voucher PDF (aaj)',()=>pdfDay(todayISO())],['Monthly closing Excel',()=>$('xlsMonth').click()],['Accounts Excel',()=>$('xlsAcc').click()],['Database download',()=>$('dbDown')?.click()]];
   if(!restricted())acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
   if(s&&!restricted()){
@@ -2565,17 +2565,22 @@ function start(s){
 const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
 const HR_V=new Set(['hr','rephub','setup']);
 const isHr=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='hr')||!!window.__hr}catch(e){return !!window.__hr}};
-const restricted=()=>isViewer()||isHr();
-const allowedV=()=>isHr()?HR_V:VIEWER_V;
+const curRole=()=>{try{return (typeof appUser!=='undefined'&&appUser&&appUser.role)||window.__role||''}catch(e){return window.__role||''}};
+const restricted=()=>isViewer()||isHr()||curRole()==='director';
+const okV=v=>{if(isViewer())return VIEWER_V.has(v);const r=curRole();if(r==='hr')return HR_V.has(v);if(r==='accountant')return v!=='hr';return true};
+const homeV=()=>isViewer()?'rephub':isHr()?'hr':'home';
+const payOk=()=>role.admin||curRole()==='accounts_manager';
+const hrW=()=>role.admin||isHr();
+const hrV=()=>hrW()||['director','manager','accounts_manager'].includes(curRole());
 const isViewer=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='viewer')||!!window.__viewer}catch(e){return !!window.__viewer}};
 function viewerMode(){
-  const on=restricted(),AV_=allowedV();document.body.classList.toggle('viewer',on);
+  const on=restricted();document.body.classList.toggle('viewer',on);
   if(!document.getElementById('viewerCss')){const st=document.createElement('style');st.id='viewerCss';
     st.textContent='body.viewer #ef,body.viewer #drPanel,body.viewer #closeBtn,body.viewer #clearDay,body.viewer #v-entry [data-ed],body.viewer #v-entry [data-del],body.viewer #rhAll,body.viewer #v-setup .box:not(#myBox):not(#myBox2),body.viewer #setupRO,body.viewer #v-setup .vh p{display:none!important}';document.head.appendChild(st)}
-  document.querySelectorAll('nav a, .bnav a').forEach(a=>{const v=(a.getAttribute('href')||'').slice(1);a.style.display=on&&!AV_.has(v)?'none':''});
-  document.querySelectorAll('nav .ng').forEach(p=>{let n=p.nextElementSibling,any=false;while(n&&!n.classList.contains('ng')){if(n.tagName==='A'&&n.style.display!=='none')any=true;n=n.nextElementSibling}p.style.display=on&&!any?'none':''});
+  document.querySelectorAll('nav a, .bnav a').forEach(a=>{const v=(a.getAttribute('href')||'').slice(1);a.style.display=okV(v)?'':'none'});
+  document.querySelectorAll('nav .ng').forEach(p=>{let n=p.nextElementSibling,any=false;while(n&&!n.classList.contains('ng')){if(n.tagName==='A'&&n.style.display!=='none')any=true;n=n.nextElementSibling}p.style.display=!any?'none':''});
   document.querySelectorAll('nav a[href="#setup"] span').forEach(sp=>{if(!sp.dataset.o)sp.dataset.o=sp.textContent;sp.textContent=on?'My account':sp.dataset.o});
-  if(on&&!AV_.has(location.hash.slice(1)))location.hash=isHr()?'hr':'rephub';
+  if(!okV(location.hash.slice(1)))location.hash=homeV();
 }
 async function who(){
   if(!window.claude){$('roleTag').textContent='Owner';return}

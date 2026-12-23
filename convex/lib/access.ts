@@ -4,7 +4,7 @@ import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 
 export type Role = Doc<"members">["role"];
-const RANK: Record<Role, number> = { pending: 0, viewer: 1, hr: 1.5, accountant: 2, admin: 3, owner: 4 };
+const RANK: Record<Role, number> = { pending: 0, viewer: 1, director: 1.2, hr: 1.5, accountant: 2, manager: 2.1, accounts_manager: 2.5, admin: 3, owner: 4 };
 
 export function atLeast(role: Role, min: Role) {
   return RANK[role] >= RANK[min];

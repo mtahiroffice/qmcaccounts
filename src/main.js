@@ -139,7 +139,7 @@ function makeUser(me) {
     me: async () => ({ id: me.userId, name: me.username, isOwner: me.role === "owner", canEdit: admin, email: null, avatarUrl: "", color: "#00a862" }),
     isOwner: async () => me.role === "owner",
     canEdit: async () => admin,
-    can: async (name) => (name === "data.write" ? me.role !== "viewer" : admin),
+    can: async (name) => (name === "data.write" ? me.role !== "viewer" && me.role !== "director" : admin),
     id: async () => me.userId,
     name: async () => me.username,
     profiles: async (ids) => {
@@ -384,6 +384,7 @@ function launch(me) {
   const db = makeDb();
   const user = makeUser(me);
   window.__hr = me.role === "hr";
+  window.__role = me.role;
   window.claude = {
     use: async (name) => ({ db, user, downloads })[name] ?? null,
   };
@@ -422,7 +423,7 @@ function extras(me) {
   $("usersBox").hidden = false;
   $("srvLogBox").hidden = false;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", hr: "HR manager", pending: "Pending (no access)" };
+  const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", director: "Director", manager: "Manager", accounts_manager: "Accounts manager", hr: "HR manager", pending: "Pending (no access)" };
   let rmId = null, edId = null, rsId = null, lastList = [];
   const say = (t) => { $("usersMsg").dataset.keep = "1"; $("usersMsg").textContent = t; };
   const drawUsers = (list) => {
@@ -430,7 +431,7 @@ function extras(me) {
     $("usersT").tBodies[0].innerHTML = rows
       .map((m) => {
         const locked = m.role === "owner" || (me.role !== "owner" && m.role === "admin");
-        const opts = ["admin", "accountant", "viewer", "hr", "pending"]
+        const opts = ["admin", "accountant", "manager", "accounts_manager", "hr", "director", "viewer", "pending"]
           .filter((r) => me.role === "owner" || r !== "admin")
           .map((r) => `<option value="${r}"${r === m.role ? " selected" : ""}>${ROLES[r]}</option>`)
           .join("");

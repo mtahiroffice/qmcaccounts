@@ -109,3 +109,26 @@ test("hr manager role: writes only hr + audit, reads everything", async () => {
     await expect(x.mutation(fn("set"), { path: "hr/h9", data: { no: "z" } })).rejects.toThrow();
   }
 });
+
+test("director, manager, accounts manager permissions", async () => {
+  const { t, as: owner } = await setup("owner");
+  await owner.mutation(fn("set"), { path: "staff/s1", data: { name: "Ali" } });
+  const mk = async (role: string) => {
+    const id = await t.run(async (ctx) => { const u = await ctx.db.insert("users", {}); await ctx.db.insert("members", { userId: u, role: role as any }); return u; });
+    return t.withIdentity({ subject: `${id}|s1` });
+  };
+  const entry = { date: "2026-12-23", i: { "1": 5 }, e: {} };
+  const dir = await mk("director");
+  expect((await dir.query(fn("get"), { path: "staff/s1" })).data.name).toBe("Ali");
+  for (const p of ["entries/2026-12-23", "staff/s2", "payroll/2026-12", "hr/x1"]) await expect(dir.mutation(fn("set"), { path: p, data: entry })).rejects.toThrow();
+  const man = await mk("manager");
+  await man.mutation(fn("set"), { path: "entries/2026-12-23", data: entry });
+  for (const p of ["staff/s2", "payroll/2026-12", "doctors/d1", "hr/x1", "config/coa"]) await expect(man.mutation(fn("set"), { path: p, data: entry })).rejects.toThrow();
+  const acm = await mk("accounts_manager");
+  await acm.mutation(fn("set"), { path: "entries/2026-12-24", data: { ...entry, date: "2026-12-24" } });
+  await acm.mutation(fn("set"), { path: "payroll/2026-12", data: { ym: "2026-12", rows: {} } });
+  await acm.mutation(fn("set"), { path: "staff/s2", data: { name: "Sana" } });
+  await acm.mutation(fn("set"), { path: "doctors/d1", data: { name: "Dr X" } });
+  await acm.mutation(fn("remove"), { path: "staff/s2" });
+  for (const p of ["hr/x1", "config/coa"]) await expect(acm.mutation(fn("set"), { path: p, data: entry })).rejects.toThrow();
+});
