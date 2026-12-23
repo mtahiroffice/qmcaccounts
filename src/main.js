@@ -4,6 +4,7 @@ import { ConvexClient, ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference as fn } from "convex/server";
 import { AuthClient, defaultStorage } from "@convex-dev/auth/browser";
 import { startApp } from "./app.js";
+import { PollClient } from "./pollclient.js";
 
 const $ = (id) => document.getElementById(id);
 const url = import.meta.env.VITE_CONVEX_URL;
@@ -39,8 +40,23 @@ if (!url) {
   throw new Error("Missing VITE_CONVEX_URL");
 }
 
-const client = new ConvexClient(url);
-const http = new ConvexHttpClient(url);
+// Some networks block *.convex.cloud. Check once; if it cannot be reached, go through this site's own
+// /_cvx proxy (see vercel.json) with polling instead of the live websocket.
+const canReachConvex = async () => {
+  try {
+    await Promise.race([
+      fetch(url + "/version", { mode: "no-cors", cache: "no-store" }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 6000)),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const viaProxy = location.protocol.startsWith("http") && !/localhost|127\.0\.0\.1/.test(location.hostname) && !(await canReachConvex());
+const baseUrl = viaProxy ? location.origin + "/_cvx" : url;
+const client = viaProxy ? new PollClient(baseUrl) : new ConvexClient(url);
+const http = new ConvexHttpClient(baseUrl);
 const auth = new AuthClient({
   mode: "spa",
   authApi: {
@@ -302,7 +318,9 @@ $("gateForm").addEventListener("submit", async (e) => {
   } catch (err) {
     $("gErr").textContent = err && err.message === "timeout"
       ? "Server jawab nahi de raha — thori der baad dobara koshish karein."
-      : "Server se rabta nahi ho saka — internet check karein.";
+      : err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(err && err.message))
+        ? "Server se rabta nahi ho saka — internet check karein."
+        : "Server ne error diya: " + String((err && (err.data?.message || err.message)) || err).replace(/\[CONVEX[^\]]*\]|\[Request ID: [^\]]*\]|Server Error|Uncaught Error:?/g, "").trim().slice(0, 140);
   } finally {
     if (Date.now() >= lockUntil) $("gBtn").disabled = false;
   }

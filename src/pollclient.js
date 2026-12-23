@@ -1,0 +1,66 @@
+// Fallback data client for networks that cannot reach *.convex.cloud directly (no websocket there).
+// Same calls as ConvexClient (query / mutation / onUpdate / setAuth) over plain HTTPS through the
+// site's own /_cvx proxy, with live queries refreshed by polling.
+import { ConvexHttpClient } from "convex/browser";
+
+export class PollClient {
+  constructor(base, every = 4000) {
+    this.h = new ConvexHttpClient(base);
+    this.every = every;
+    this.subs = new Set();
+    this.fetchToken = null;
+    this.timer = null;
+  }
+  async _auth() {
+    if (!this.fetchToken) return;
+    try {
+      const t = await this.fetchToken({ forceRefreshToken: false });
+      if (t) this.h.setAuth(t); else this.h.clearAuth();
+    } catch {
+      this.h.clearAuth();
+    }
+  }
+  setAuth(fetchToken) {
+    this.fetchToken = fetchToken;
+    this.kick();
+  }
+  async query(ref, args) {
+    await this._auth();
+    return this.h.query(ref, args);
+  }
+  async mutation(ref, args) {
+    await this._auth();
+    const r = await this.h.mutation(ref, args);
+    this.kick();
+    return r;
+  }
+  onUpdate(ref, args, cb, err) {
+    const s = { ref, args, cb, err, has: false, last: "", lastErr: "" };
+    this.subs.add(s);
+    this._one(s);
+    if (!this.timer) this.timer = setInterval(() => { if (typeof document === "undefined" || !document.hidden) this.kick(); }, this.every);
+    return () => {
+      this.subs.delete(s);
+      if (!this.subs.size && this.timer) { clearInterval(this.timer); this.timer = null; }
+    };
+  }
+  async _one(s) {
+    if (s.busy) return;
+    s.busy = true;
+    try {
+      await this._auth();
+      const r = await this.h.query(s.ref, s.args);
+      s.lastErr = "";
+      const j = JSON.stringify(r === undefined ? null : r);
+      if (!s.has || j !== s.last) { s.has = true; s.last = j; if (this.subs.has(s)) s.cb(r); }
+    } catch (e) {
+      if (e instanceof TypeError) return; // network blip: keep the last data, try again next round
+      const m = String(e && e.message || e);
+      if (m !== s.lastErr) { s.lastErr = m; if (s.err && this.subs.has(s)) s.err(e); }
+    } finally {
+      s.busy = false;
+    }
+  }
+  kick() { this.subs.forEach((s) => this._one(s)); }
+  subscribeToConnectionState() { return () => {}; }
+}

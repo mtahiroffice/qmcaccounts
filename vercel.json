@@ -1,5 +1,11 @@
 {
   "framework": "vite",
   "buildCommand": "env -u CONVEX_DEPLOY_CONFIG npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/_cvx/:path*",
+      "destination": "https://quixotic-wolverine-316.convex.cloud/:path*"
+    }
+  ]
 }
