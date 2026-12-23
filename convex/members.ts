@@ -49,7 +49,7 @@ export const list = query({
 export const setRole = mutation({
   args: {
     userId: v.id("users"),
-    role: v.union(v.literal("admin"), v.literal("accountant"), v.literal("viewer"), v.literal("pending")),
+    role: v.union(v.literal("admin"), v.literal("accountant"), v.literal("viewer"), v.literal("hr"), v.literal("pending")),
   },
   returns: v.null(),
   handler: async (ctx, { userId, role }) => {
@@ -132,7 +132,7 @@ export const addUser = mutation({
   args: {
     username: v.string(),
     password: v.string(),
-    role: v.union(v.literal("admin"), v.literal("accountant"), v.literal("viewer"), v.literal("pending")),
+    role: v.union(v.literal("admin"), v.literal("accountant"), v.literal("viewer"), v.literal("hr"), v.literal("pending")),
   },
   returns: v.null(),
   handler: async (ctx, { username, password, role }) => {

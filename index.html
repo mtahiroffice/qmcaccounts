@@ -1187,7 +1187,7 @@ header nav a[aria-current=page] svg{stroke:#5eead4}
     <button role="tab" data-ht="rec" aria-selected="false">Issued records</button>
     <button role="tab" data-ht="rep" aria-selected="false">HR reports</button>
   </div>
-  <p class="note" id="hrLock" hidden>The HR module is for the owner / admin only.</p>
+  <p class="note" id="hrLock" hidden>The HR module is for the owner, admin and HR manager only.</p>
   <div data-hp="make">
     <div class="hrgrid">
       <div class="hrside">
@@ -1259,7 +1259,7 @@ header nav a[aria-current=page] svg{stroke:#5eead4}
       <form class="addrow" id="nuForm" autocomplete="off" style="margin-top:0">
         <input id="nuUser" placeholder="Username" autocapitalize="none" aria-label="New username">
         <input type="password" id="nuPass" placeholder="Password (10+)" autocomplete="new-password" aria-label="New password">
-        <select id="nuRole" aria-label="Role"><option value="accountant">Accountant</option><option value="viewer">Viewer</option><option value="admin">Admin</option><option value="pending">Pending (no access)</option></select>
+        <select id="nuRole" aria-label="Role"><option value="accountant">Accountant</option><option value="viewer">Viewer</option><option value="hr">HR manager</option><option value="admin">Admin</option><option value="pending">Pending (no access)</option></select>
         <button type="submit" class="primary" id="nuBtn">Add user</button>
       </form>
       <span><span class="meter"><i id="nuMeter"></i></span><ul class="rules" id="nuRules"></ul></span>

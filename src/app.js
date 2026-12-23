@@ -1585,7 +1585,7 @@ function renderRephub(){
   if(!$('rhBody'))return;
   const q=($('rhQ').value||'').trim().toLowerCase();$('rhSub').textContent=perText();
   const card=x=>`<div class="rhc"><b>${esc(x.n)}</b><p>${esc(x.d)}</p>${x.sel?`<select data-rhacc aria-label="Account">${accOptions(hubAcc)}</select>`:''}<div class="foot"><button type="button" data-rh="open" data-id="${x.id}">Open</button>${x.o?'':`<button type="button" data-rh="xls" data-id="${x.id}">Excel</button><button type="button" data-rh="pdf" data-id="${x.id}">PDF</button>`}</div></div>`;
-  const html=HUB.map(g=>{const its=g.items.filter(x=>(!isViewer()||VIEWER_V.has(x.v))&&(!q||(x.n+' '+x.d).toLowerCase().includes(q)));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
+  const html=HUB.map(g=>{const its=g.items.filter(x=>(!restricted()||allowedV().has(x.v))&&(!q||(x.n+' '+x.d).toLowerCase().includes(q)));return its.length?`<h3 class="rhg">${esc(g.g)}</h3><div class="rhgrid">${its.map(card).join('')}</div>`:''}).join('');
   $('rhBody').innerHTML=html||'<p class="hint">Koi report nahi mili.</p>';
   const s=$('rhBody').querySelector('[data-rhacc]');if(s)s.value=hubAcc;
 }
@@ -1633,7 +1633,7 @@ function renderView(){
 function renderAll(){bump();renderView();shellNotify()}
 function showView(){
   const h=location.hash.slice(1);
-  if(isViewer()&&!VIEWER_V.has(h)){location.hash='rephub';return}view=VIEWS.includes(h)?h:'home';
+  if(restricted()&&!allowedV().has(h)){location.hash=isHr()?'hr':'rephub';return}view=VIEWS.includes(h)?h:'home';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
   document.querySelectorAll('nav a, .bnav a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});;shellUpdate();
   $('pbar').hidden=!['rephub','journal','vouchers','analysis','doctors','ledger','trial','pnl','balance','reports','search','assets'].includes(view);
@@ -1927,8 +1927,8 @@ function hrBuildFields(){
     else if(f.t==='a')inp=`<textarea id="${id}" data-k="${f.k}" rows="3">${esc(val)}</textarea>`;
     else inp=`<input id="${id}" data-k="${f.k}" type="${f.t==='d'?'date':'text'}"${f.t==='n'?' inputmode="decimal"':''} value="${esc(val)}">`;
     return `<label class="${f.t==='a'||f.k==='address'||f.k==='addr'?'full':''}">${esc(f.l)}${inp}</label>`}).join('');
-  $('hrOpts').innerHTML=(t.opts||[]).map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:4px 0"><input type="checkbox" data-o="${o.k}"${o.d?' checked':''} style="min-height:auto;width:18px;height:18px;margin-top:2px"><span>${esc(o.l)}</span></label>`).join('');
-  $('hrTextW').hidden=!t.letter;hrDirty=false;hrRegen()}
+  $('hrOpts').innerHTML=(t.opts||[]).map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:4px 0"><input type="checkbox" data-o="${o.k}"${o.d&&role.admin?' checked':''}${role.admin?'':' disabled'} style="min-height:auto;width:18px;height:18px;margin-top:2px"><span>${esc(o.l)}</span></label>`).join('');
+  $('hrTextW').hidden=!t.letter;if((t.opts||[]).length&&!role.admin)$('hrOpts').insertAdjacentHTML('beforeend','<p class="hint" style="margin:4px 0">Updating employee records from a letter is available to admins only.</p>');hrDirty=false;hrRegen()}
 function hrEmpApply(){const s=hrEmpId?ST[hrEmpId]:null;if(!s)return;const t=hrTpl(hrT);t.fields.forEach(f=>{if(!f.f)return;const val=typeof f.f==='function'?f.f(s):s[f.f];const el=$('hf_'+f.k);const x=val==null?'':(f.t==='n'&&val!==''?String(val):val);if(el){el.value=x}hrVals[f.k]=x})}
 function hrRegen(){const t=hrTpl(hrT);if(t.letter&&!hrDirty){const v=hrCollect(),c=hrCtx('',todayISO());c.signName=hrSigner().name;c.signDes=hrSigner().des;$('hrText').value=t.text(v,c)}hrPreview()}
 function hrCurrent(){const t=hrTpl(hrT),v=hrCollect();Object.keys(v).forEach(k=>{if(k!=='_id')hrVals[k]=v[k]});const date=$('hrDate')?.value||todayISO();return{t,v,date}}
@@ -1953,7 +1953,7 @@ function hrRenderRec(){
   if(!$('hrRecT'))return;const ft=$('hrfType').value,fe=$('hrfEmp').value,q=$('hrfQ').value.trim().toLowerCase();
   const list=Object.values(HRD).filter(r=>(!ft||r.type===ft)&&(!fe||r.staff===fe)&&(!q||(r.no+' '+r.name).toLowerCase().includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.t-a.t);
   $('hrfCount').textContent=`${list.length} record${list.length===1?'':'s'}`;
-  $('hrRecT').tBodies[0].innerHTML=list.map(r=>`<tr><td class="l"><b>${esc(r.no)}</b></td><td>${esc(shortDate(r.date))}</td><td class="l">${esc(hrTpl(r.type).n)}</td><td class="l">${esc(r.name||'')}</td><td class="l">${esc(r.by||'')}</td><td><button type="button" data-hrp="${esc(r.id)}">PDF</button> <button type="button" data-hrd="${esc(r.id)}"${role.admin?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No HR records yet.</td></tr>'}
+  $('hrRecT').tBodies[0].innerHTML=list.map(r=>`<tr><td class="l"><b>${esc(r.no)}</b></td><td>${esc(shortDate(r.date))}</td><td class="l">${esc(hrTpl(r.type).n)}</td><td class="l">${esc(r.name||'')}</td><td class="l">${esc(r.by||'')}</td><td><button type="button" data-hrp="${esc(r.id)}">PDF</button> <button type="button" data-hrd="${esc(r.id)}"${role.admin||isHr()?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No HR records yet.</td></tr>'}
 function hrReprint(id){const r=HRD[id];if(!r)return;const t=hrTpl(r.type),v={...r.v,_id:r.staff},sg=hrSigner();const b=hrBuild(t,v,r.date,r.no,r.text,{name:r.signName||sg.name,des:sg.des});hrPdf(b.blocks,t.n.toUpperCase(),b.c,hrFname(t,r.name,r.no))}
 /* ---- reports ---- */
 const hrEmps=()=>Object.values(ST).filter(s=>!s.off).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
@@ -1996,7 +1996,7 @@ function hrRepPdf(){if(!hrRepCache)return;if(typeof window.jspdf==='undefined'){
 function hrShowTab(){document.querySelectorAll('#hrTabs [data-ht]').forEach(b=>b.setAttribute('aria-selected',b.dataset.ht===hrTab));document.querySelectorAll('#v-hr [data-hp]').forEach(p=>p.hidden=p.dataset.hp!==hrTab)}
 let hrInit=false;
 function renderHr(){
-  if(!$('v-hr'))return;const ok=!!role.admin;$('hrLock').hidden=ok;document.querySelectorAll('#v-hr [data-hp],#hrTabs').forEach(e=>e.hidden=!ok||(e.dataset.hp?e.dataset.hp!==hrTab:false));if(!ok)return;
+  if(!$('v-hr'))return;const ok=!!(role.admin||isHr());$('hrLock').hidden=ok;document.querySelectorAll('#v-hr [data-hp],#hrTabs').forEach(e=>e.hidden=!ok||(e.dataset.hp?e.dataset.hp!==hrTab:false));if(!ok)return;
   if(!hrInit){hrInit=true;
     const groups=[...new Set(HR_TPL.map(t=>t.g))];$('hrTpl').innerHTML=groups.map(g=>`<optgroup label="${esc(g)}">${HR_TPL.filter(t=>t.g===g).map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
     $('hrfType').innerHTML='<option value="">All types</option>'+HR_TPL.map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('');
@@ -2012,7 +2012,7 @@ function renderHr(){
     $('hrReset').onclick=()=>{hrDirty=false;hrRegen()};$('hrSave').onclick=()=>hrSaveDo(true);$('hrPdf').onclick=()=>hrSaveDo(false);
     $('hrTabs').addEventListener('click',e=>{const b=e.target.closest('[data-ht]');if(b){hrTab=b.dataset.ht;hrShowTab();if(hrTab==='rec')hrRenderRec();if(hrTab==='rep')hrRenderRep()}});
     ['hrfType','hrfEmp'].forEach(i=>$(i).onchange=hrRenderRec);$('hrfQ').oninput=hrRenderRec;
-    $('hrRecT').addEventListener('click',e=>{const p=e.target.closest('[data-hrp]');if(p)hrReprint(p.dataset.hrp);const d=e.target.closest('[data-hrd]');if(d&&role.admin){if(d.dataset.c){const r=HRD[d.dataset.hrd];if(r){delete HRD[r.id];write('hr/'+r.id,null);audit('HR record deleted',`${r.no} · ${r.name||''}`);hrRenderRec()}}else{d.dataset.c=1;d.textContent='Sure?'}}});
+    $('hrRecT').addEventListener('click',e=>{const p=e.target.closest('[data-hrp]');if(p)hrReprint(p.dataset.hrp);const d=e.target.closest('[data-hrd]');if(d&&(role.admin||isHr())){if(d.dataset.c){const r=HRD[d.dataset.hrd];if(r){delete HRD[r.id];write('hr/'+r.id,null);audit('HR record deleted',`${r.no} · ${r.name||''}`);hrRenderRec()}}else{d.dataset.c=1;d.textContent='Sure?'}}});
     ['hrRep','hrRepM','hrRepF','hrRepT'].forEach(i=>$(i).onchange=hrRenderRep);$('hrRepX').onclick=hrRepXls;$('hrRepP').onclick=hrRepPdf;
     hrBuildFields();
   }
@@ -2477,10 +2477,10 @@ let cmdItems=[],cmdIx=0;
 function cmdBuild(q){
   const s=q.trim().toLowerCase(),w=s.split(/\s+/).filter(Boolean),hit=t=>w.every(x=>t.toLowerCase().includes(x));const out=[];
   const d=cmdDate(s);if(d)out.push({g:'Date',k:'date',t:'Open '+longDate(d),sub:'Daily entry',run:()=>{location.hash='entry';setDate(d)}});
-  CMD_VIEWS.forEach(([v,n])=>{if(isViewer()&&!VIEWER_V.has(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
+  CMD_VIEWS.forEach(([v,n])=>{if(restricted()&&!allowedV().has(v))return;if(!s||hit(n))out.push({g:'Pages',k:'view',t:n,run:()=>{location.hash=v}})});
   const acts=[['Naya payment voucher',()=>{location.hash='vouchers';vNew('pay')}],['Naya receipt voucher',()=>{location.hash='vouchers';vNew('rcv')}],['Naya bank payment voucher',()=>{location.hash='vouchers';vNew('bpv')}],['Naya bank receipt voucher',()=>{location.hash='vouchers';vNew('brv')}],['Bank reconciliation',()=>{location.hash='banking';bkTab='rec';renderBanking(1)}],['Cheque register',()=>{location.hash='banking';bkTab='chq';renderBanking(1)}],['Budget vs actual',()=>{location.hash='analysis';anTab='budget';renderAnalysis(1)}],['Logout (data safe)',()=>document.querySelector('[data-logout]').click()],['Nayi entry (aaj)',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>$('headQ').focus(),50)}],['Naya journal voucher',()=>{location.hash='journal';jvNew()}],['Aaj ka din band karein',()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{if(!isLocked(todayISO()))openClose()},50)}],['Day voucher PDF (aaj)',()=>pdfDay(todayISO())],['Monthly closing Excel',()=>$('xlsMonth').click()],['Accounts Excel',()=>$('xlsAcc').click()],['Database download',()=>$('dbDown')?.click()]];
-  if(!isViewer())acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
-  if(s&&!isViewer()){
+  if(!restricted())acts.forEach(([n,f])=>{if(!s||hit(n))out.push({g:'Actions',k:'act',t:n,run:f})});
+  if(s&&!restricted()){
     [...H.income.map((h,i)=>['i',h,i]),...H.expense.map((h,i)=>['e',h,i])].forEach(([k,h,i])=>{if(h.off)return;const no=headNo(k,i);if(hit(h.name)||String(no)===s)out.push({g:'Heads (aaj ki entry)',k:'head',t:`${no} · ${h.name}`,sub:k==='i'?'Income':'Expense',run:()=>{location.hash='entry';setDate(todayISO());setTimeout(()=>{setSel(k+':'+h.id);if($('drPanel')?.hidden!==false){$('amt').focus()}},60)}})});
     accounts().forEach(a=>{if(!a.off&&(hit(a.name)||a.code===s))out.push({g:'Accounts (ledger)',k:'acc',t:`${a.code} · ${a.name}`,sub:TL[a.type],run:()=>{location.hash='ledger';setTimeout(()=>{$('ledAcc').innerHTML=accOptions(a.id);$('ledAcc').value=a.id;renderLedger()},50)}})});
     Object.values(typeof DR==='object'?DR:{}).forEach(x=>{if(hit(x.name))out.push({g:'Doctors',k:'doc',t:x.name,sub:x.spec||'',run:()=>{location.hash='doctors';setTimeout(()=>{$('drSel').value=x.id;renderDrDetail()},60)}})});
@@ -2563,15 +2563,19 @@ function start(s){
 }
 /* ---------- viewer role: reports, P&L and daily records only ---------- */
 const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
+const HR_V=new Set(['hr','rephub','setup']);
+const isHr=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='hr')||!!window.__hr}catch(e){return !!window.__hr}};
+const restricted=()=>isViewer()||isHr();
+const allowedV=()=>isHr()?HR_V:VIEWER_V;
 const isViewer=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='viewer')||!!window.__viewer}catch(e){return !!window.__viewer}};
 function viewerMode(){
-  const on=isViewer();document.body.classList.toggle('viewer',on);
+  const on=restricted(),AV_=allowedV();document.body.classList.toggle('viewer',on);
   if(!document.getElementById('viewerCss')){const st=document.createElement('style');st.id='viewerCss';
     st.textContent='body.viewer #ef,body.viewer #drPanel,body.viewer #closeBtn,body.viewer #clearDay,body.viewer #v-entry [data-ed],body.viewer #v-entry [data-del],body.viewer #rhAll,body.viewer #v-setup .box:not(#myBox):not(#myBox2),body.viewer #setupRO,body.viewer #v-setup .vh p{display:none!important}';document.head.appendChild(st)}
-  document.querySelectorAll('nav a, .bnav a').forEach(a=>{const v=(a.getAttribute('href')||'').slice(1);a.style.display=on&&!VIEWER_V.has(v)?'none':''});
+  document.querySelectorAll('nav a, .bnav a').forEach(a=>{const v=(a.getAttribute('href')||'').slice(1);a.style.display=on&&!AV_.has(v)?'none':''});
   document.querySelectorAll('nav .ng').forEach(p=>{let n=p.nextElementSibling,any=false;while(n&&!n.classList.contains('ng')){if(n.tagName==='A'&&n.style.display!=='none')any=true;n=n.nextElementSibling}p.style.display=on&&!any?'none':''});
   document.querySelectorAll('nav a[href="#setup"] span').forEach(sp=>{if(!sp.dataset.o)sp.dataset.o=sp.textContent;sp.textContent=on?'My account':sp.dataset.o});
-  if(on&&!VIEWER_V.has(location.hash.slice(1)))location.hash='rephub';
+  if(on&&!AV_.has(location.hash.slice(1)))location.hash=isHr()?'hr':'rephub';
 }
 async function who(){
   if(!window.claude){$('roleTag').textContent='Owner';return}

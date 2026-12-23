@@ -5,7 +5,7 @@ import { atLeast, forbidden, requireRole } from "./lib/access";
 import { TABLES, extraColumns, isColl } from "./lib/tables";
 import type { Coll } from "./lib/tables";
 
-const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors", "hr"]);
+const ADMIN_ONLY = new Set<string>(["config", "staff", "payroll", "doctors"]);
 const KEY_RE = /^[A-Za-z0-9_.:@+~-]{1,200}$/;
 const MAX_PER_COLLECTION = 12000;
 
@@ -69,10 +69,11 @@ export const set = mutation({
   args: { path: v.string(), data: v.any() },
   returns: v.null(),
   handler: async (ctx, { path, data }) => {
-    const me = await requireRole(ctx, "accountant");
     const { coll, key } = parsePath(path);
+    const me = await requireRole(ctx, coll === "hr" || coll === "audit" ? "hr" : "accountant");
+    if (coll === "hr" && me.role !== "hr" && !atLeast(me.role, "admin")) forbidden("HR records can be changed only by HR manager or admin");
     if (typeof data !== "object" || data === null || Array.isArray(data)) forbidden("Record must be an object");
-    const admin = atLeast(me.role, "admin");
+    const admin = atLeast(me.role, "admin") || (me.role === "hr" && (coll === "hr" || coll === "audit"));
     const existing = await findRecord(ctx, coll, key);
     if (!admin) {
       if (ADMIN_ONLY.has(coll)) forbidden("Sirf owner/admin ye badal sakte hain");
@@ -100,11 +101,12 @@ export const remove = mutation({
   args: { path: v.string() },
   returns: v.null(),
   handler: async (ctx, { path }) => {
-    const me = await requireRole(ctx, "accountant");
     const { coll, key } = parsePath(path);
+    const me = await requireRole(ctx, coll === "hr" ? "hr" : "accountant");
+    if (coll === "hr" && me.role !== "hr" && !atLeast(me.role, "admin")) forbidden("HR records can be changed only by HR manager or admin");
     const existing = await findRecord(ctx, coll, key);
     if (existing === null) return null;
-    if (!atLeast(me.role, "admin")) {
+    if (!atLeast(me.role, "admin") && !(me.role === "hr" && coll === "hr")) {
       if (coll !== "entries") forbidden("Delete sirf owner/admin kar sakte hain");
       if (await isLocked(ctx, key)) forbidden("Ye din band hai");
     }

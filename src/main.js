@@ -383,6 +383,7 @@ async function moveOldData() {
 function launch(me) {
   const db = makeDb();
   const user = makeUser(me);
+  window.__hr = me.role === "hr";
   window.claude = {
     use: async (name) => ({ db, user, downloads })[name] ?? null,
   };
@@ -421,7 +422,7 @@ function extras(me) {
   $("usersBox").hidden = false;
   $("srvLogBox").hidden = false;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", pending: "Pending (no access)" };
+  const ROLES = { owner: "Owner", admin: "Admin", accountant: "Accountant", viewer: "Viewer", hr: "HR manager", pending: "Pending (no access)" };
   let rmId = null, edId = null, rsId = null, lastList = [];
   const say = (t) => { $("usersMsg").dataset.keep = "1"; $("usersMsg").textContent = t; };
   const drawUsers = (list) => {
@@ -429,7 +430,7 @@ function extras(me) {
     $("usersT").tBodies[0].innerHTML = rows
       .map((m) => {
         const locked = m.role === "owner" || (me.role !== "owner" && m.role === "admin");
-        const opts = ["admin", "accountant", "viewer", "pending"]
+        const opts = ["admin", "accountant", "viewer", "hr", "pending"]
           .filter((r) => me.role === "owner" || r !== "admin")
           .map((r) => `<option value="${r}"${r === m.role ? " selected" : ""}>${ROLES[r]}</option>`)
           .join("");
