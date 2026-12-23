@@ -479,7 +479,7 @@ function renderEmp(){
   const showLeft=$('empShowLeft').checked,ad=payOk()&&ready;
   const list=Object.values(ST).filter(s=>showLeft||(!s.off&&s.status!=='left')).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
-  $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
+  $('empNew').disabled=!((ad||(curRole()==='hr'&&ready)));$('empXlPick').disabled=!ad;
 }
 const EMP_NUM=['salary','otRate','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
@@ -491,6 +491,7 @@ function openEmp(id){
 function saveEmp(e){
   e.preventDefault();const f=$('empF'),o={};
   for(const el of f.elements){if(!el.name)continue;const v=el.value.trim();if(EMP_NUM.includes(el.name)){if(v===''){continue}const n=parse(v);if(n===null){$('empMsg').textContent=`"${el.closest('label').firstChild.textContent.trim()}" sahi number nahi.`;el.focus();return}o[el.name]=n}else if(v)o[el.name]=v}
+  if(curRole()==='hr'&&!payOk()&&empEdit){$('empMsg').textContent='HR manager can add new employees only.';return}
   if(!o.name){$('empMsg').textContent='Naam zaroori hai.';return}
   if(!o.salary&&o.salary!==0){$('empMsg').textContent='Basic salary likhein.';return}
   if(o.cnic&&!/^\d{5}-?\d{7}-?\d$/.test(o.cnic)){$('empMsg').textContent='CNIC 13 hindsay hona chahiye (35202-1234567-1).';return}

@@ -100,6 +100,9 @@ test("hr manager role: writes only hr + audit, reads everything", async () => {
   await a.mutation(fn("remove"), { path: "hr/h1" });
   await a.mutation(fn("set"), { path: "hr/h2", data: { no: "x" } });
   await expect(a.mutation(fn("set"), { path: "staff/s1", data: { name: "Hacked" } })).rejects.toThrow();
+  await a.mutation(fn("set"), { path: "staff/new1", data: { name: "New Hire", salary: 50000 } });
+  expect((await a.query(fn("get"), { path: "staff/new1" })).data.name).toBe("New Hire");
+  await expect(a.mutation(fn("set"), { path: "staff/new1", data: { name: "Changed" } })).rejects.toThrow();
   await expect(a.mutation(fn("set"), { path: "entries/2026-12-23", data: { date: "2026-12-23", i: {}, e: {} } })).rejects.toThrow();
   await expect(a.mutation(fn("set"), { path: "payroll/2026-12", data: { rows: {} } })).rejects.toThrow();
   await expect(a.mutation(fn("remove"), { path: "staff/s1" })).rejects.toThrow();
