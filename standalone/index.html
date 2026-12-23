@@ -3981,7 +3981,7 @@ const ROLE_INFO={
  director:{can:['All dashboards and financial reports (view only)','Payroll, employees and doctors (view only)','HR module: issued records and all HR reports (view only)','PDF and Excel downloads of every report'],no:['Any entry, voucher, payroll or HR change','Setup, users and database backup']},
  manager:{can:['Daily entry, vouchers, banking, attendance and day close','All financial reports','HR issued records and HR reports (view only)'],no:['Payroll posting and employee / doctor master changes','Issuing HR letters','Setup, users and database backup']},
  accounts_manager:{can:['Daily entry, vouchers, banking and day close','Payroll: attendance, posting, advances and loans','Employees and doctors master data (including Excel bulk update)','All financial reports and HR reports (view only)'],no:['Issuing HR letters','Setup, users and database backup']},
- hr:{can:['HR & letters: offer, joining, resignation, termination, warning and all other forms','Issued-records register with PDF reprint','All HR reports (directory, headcount, joiners/leavers, probation, attendance, registers) with PDF and Excel','Employees list and Doctors list (view only)','Reports centre (HR reports only)'],no:['Accounts, vouchers, daily entry, salary sheets and payroll posting','Changing employee or doctor records, setup, users and database backup']},
+ hr:{can:['HR & letters: offer, joining, resignation, termination, warning and all other forms','Issued-records register with PDF reprint','All HR reports (directory, headcount, joiners/leavers, probation, attendance, registers) with PDF and Excel','Employees list (view only)','Reports centre (HR reports only)'],no:['Accounts, vouchers, daily entry, salary sheets and payroll posting','Doctors, and changing employee records, setup, users and database backup']},
  viewer:{can:['Reports centre and all financial reports (Trial balance, Profit & loss, Balance sheet, Cash flow, Ledger, Books & analysis)','Daily entry record (view only)','PDF and Excel download of reports'],no:['Entry, voucher or payroll changes','Setup, users and database backup']},
  accountant:{can:['Daily entry, vouchers and attendance','Day close and all reports'],no:['Setup, users and database backup','Payroll posting, HR module']}};
 const SESS='qmc-app-session',FAILK='qmc-app-fails',REMK='qmc-app-remember';
@@ -4002,7 +4002,7 @@ function lockApp(){appUser=null;document.body.classList.add('locked');$('gate').
 function unlockApp(){document.body.classList.remove('locked');$('gate').hidden=true}
 /* ---------- viewer role: reports, P&L and daily records only ---------- */
 const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
-const HR_V=new Set(['hr','rephub','setup','payroll','doctors']);
+const HR_V=new Set(['hr','rephub','setup','payroll']);
 const isHr=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='hr')||!!window.__hr}catch(e){return !!window.__hr}};
 const curRole=()=>{try{return (typeof appUser!=='undefined'&&appUser&&appUser.role)||window.__role||''}catch(e){return window.__role||''}};
 const restricted=()=>isViewer()||isHr()||curRole()==='director';

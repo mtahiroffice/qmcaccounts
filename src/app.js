@@ -2564,7 +2564,7 @@ function start(s){
 }
 /* ---------- viewer role: reports, P&L and daily records only ---------- */
 const VIEWER_V=new Set(['rephub','entry','ledger','trial','pnl','balance','reports','analysis','setup']);
-const HR_V=new Set(['hr','rephub','setup','payroll','doctors']);
+const HR_V=new Set(['hr','rephub','setup','payroll']);
 const isHr=()=>{try{return !!(typeof appUser!=='undefined'&&appUser&&appUser.role==='hr')||!!window.__hr}catch(e){return !!window.__hr}};
 const curRole=()=>{try{return (typeof appUser!=='undefined'&&appUser&&appUser.role)||window.__role||''}catch(e){return window.__role||''}};
 const restricted=()=>isViewer()||isHr()||curRole()==='director';
