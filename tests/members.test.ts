@@ -4,6 +4,8 @@ vi.mock("@convex-dev/auth/server", () => ({ getAuthUserId: async (ctx: any) => {
 import { api } from "./convex/_generated/api";
 import schema from "./convex/schema";
 import uSchema from "./node_modules/@convex-dev/auth/dist/components/username/schema.js";
+import rlSchema from "./node_modules/@convex-dev/rate-limiter/dist/component/schema.js";
+const rlMods = import.meta.glob("./node_modules/@convex-dev/rate-limiter/dist/component/**/*.js");
 import pSchema from "./node_modules/@convex-dev/auth/dist/components/password/schema.js";
 const modules = import.meta.glob(["./convex/members.ts","./convex/lib/*.ts","./convex/schema.ts","./convex/_generated/*.ts"]);
 const uMods = import.meta.glob("./node_modules/@convex-dev/auth/dist/components/username/**/*.js");
@@ -13,6 +15,7 @@ async function setup(role: string) {
   const t = convexTest(schema, modules as any);
   t.registerComponent("authUsername", uSchema as any, uMods as any);
   t.registerComponent("authPassword", pSchema as any, pMods as any);
+  t.registerComponent("authPassword/rateLimiter", rlSchema as any, rlMods as any);
   const userId = await t.run(async (ctx) => {
     const id = await ctx.db.insert("users", {});
     await ctx.db.insert("members", { userId: id, role: role as any });
@@ -68,4 +71,26 @@ test("admin cannot touch admins/owner or create admins; accountant forbidden; se
   const asClerk = owner.t.withIdentity({ subject: `${clerk.userId}|s3` });
   await expect(asClerk.mutation(m("addUser"), { username: "zzz123", password: "Str0ng#Pass99", role: "viewer" })).rejects.toThrow();
   await expect(asClerk.mutation(m("resetPassword"), { userId: clerk.userId, password: "N3w#Password77" })).rejects.toThrow();
+});
+
+test("6-character passwords: admin add, reset and self change", async () => {
+  const { t, as } = await setup("owner");
+  await as.mutation(m("addUser"), { username: "pw.six", password: "m4q8zt", role: "viewer" });
+  await expect(as.mutation(m("addUser"), { username: "pw.five", password: "m4q8z", role: "viewer" })).rejects.toThrow();
+  await expect(as.mutation(m("addUser"), { username: "pw.weak", password: "123456", role: "viewer" })).rejects.toThrow();
+  await as.mutation(m("addUser"), { username: "pw.num", password: "123456x", role: "viewer" });
+  const list = await as.query(m("list"), {});
+  const u = list.find((x: any) => x.username === "pw.six");
+  await as.mutation(m("resetPassword"), { userId: u.userId, password: "k7m2pq" });
+  await expect(as.mutation(m("resetPassword"), { userId: u.userId, password: "12345" })).rejects.toThrow();
+  // the user changes their own password
+  const me = t.withIdentity({ subject: `${u.userId}|s2` });
+  const bad = await me.mutation(m("changeMyPassword"), { currentPassword: "wrong1", newPassword: "newpw1" });
+  expect(bad.success).toBe(false);
+  const short = await me.mutation(m("changeMyPassword"), { currentPassword: "k7m2pq", newPassword: "abc" });
+  expect(short.success).toBe(false); expect(short.userError.error).toBe("PASSWORD_TOO_SHORT");
+  const ok = await me.mutation(m("changeMyPassword"), { currentPassword: "k7m2pq", newPassword: "newpw1" });
+  expect(ok.success).toBe(true);
+  const again = await me.mutation(m("changeMyPassword"), { currentPassword: "newpw1", newPassword: "another" });
+  expect(again.success).toBe(true);
 });

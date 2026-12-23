@@ -1256,7 +1256,7 @@ header nav a[aria-current=page] svg{stroke:#5eead4}
       <form class="addrow" id="uAdd" autocomplete="off">
         <input id="uName" placeholder="Poora naam" aria-label="Full name"><input id="uUser" placeholder="Username" autocapitalize="none" aria-label="Username">
         <select id="uRole" aria-label="Role"><option value="accountant">Accountant</option><option value="viewer">Viewer</option><option value="director">Director</option><option value="manager">Manager</option><option value="accounts_manager">Accounts manager</option><option value="hr">HR manager</option><option value="admin">Admin</option></select>
-        <input id="uPass" type="password" placeholder="Password (8+, harf + number)" autocomplete="new-password" aria-label="Password"><button type="submit">Add user</button>
+        <input id="uPass" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" aria-label="Password"><button type="submit">Add user</button>
       </form>
       <p class="hint" id="uMsg"></p>
     </div>
@@ -3989,8 +3989,8 @@ const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
 const newSalt=()=>b64(crypto.getRandomValues(new Uint8Array(16)));
 async function hashPw(pw,salt,iter){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:iter},k,256))}
 async function makeCred(pw){const salt=newSalt(),iter=150000;return{salt,iter,hash:await hashPw(pw,salt,iter)}}
-const PW_RULES=[['8+ characters',p=>p.length>=8],['Harf (a-z)',p=>/[A-Za-z]/.test(p)],['Number (0-9)',p=>/\d/.test(p)],['Aam password nahi',p=>p.length>0&&!['password','12345678','123456789','qwerty123','password1','admin123','pakistan','11111111','qmc12345'].includes(p.toLowerCase())],['Bara + chhota harf',p=>/[a-z]/.test(p)&&/[A-Z]/.test(p)],['Nishan (!@#…)',p=>/[^A-Za-z0-9]/.test(p)]];
-function pwCheck(p,meter,rules){const ok=PW_RULES.map(([,f])=>f(p));const sc=ok.filter(Boolean).length+(p.length>=12?1:0),pct=Math.min(100,Math.round(sc/7*100));if(meter){meter.style.width=(p?pct:0)+'%';meter.style.background=pct<45?'var(--red)':pct<75?'var(--warn)':'var(--g)'}if(rules)rules.innerHTML=PW_RULES.map(([t],i)=>`<li class="${ok[i]?'ok':''}">${t}${i>3?' <span style="opacity:.6">(behtar)</span>':''}</li>`).join('');return ok.slice(0,4).every(Boolean)}
+const PW_RULES=[['6+ characters',p=>p.length>=6],['Harf (a-z)',p=>/[A-Za-z]/.test(p)],['Number (0-9)',p=>/\d/.test(p)],['Aam password nahi',p=>p.length>0&&!['123456','1234567','111111','000000','654321','123123','121212','qwerty','abc123','123abc','admin1','qmc123','qmc1234','password','12345678','123456789','qwerty123','password1','admin123','pakistan','11111111','qmc12345'].includes(p.toLowerCase())],['Bara + chhota harf',p=>/[a-z]/.test(p)&&/[A-Z]/.test(p)],['Nishan (!@#…)',p=>/[^A-Za-z0-9]/.test(p)]];
+function pwCheck(p,meter,rules){const ok=PW_RULES.map(([,f])=>f(p));const sc=ok.filter(Boolean).length+(p.length>=12?1:0),pct=Math.min(100,Math.round(sc/7*100));if(meter){meter.style.width=(p?pct:0)+'%';meter.style.background=pct<45?'var(--red)':pct<75?'var(--warn)':'var(--g)'}if(rules)rules.innerHTML=PW_RULES.map(([t],i)=>`<li class="${ok[i]?'ok':''}">${t}${i!==0&&i!==3?' <span style="opacity:.6">(better)</span>':''}</li>`).join('');return ok[0]&&ok[3]}
 const saveUsers=()=>write('config/users',{users:U});
 const activeUsers=()=>U.filter(u=>!u.off);
 function gShow(w){['gLoading','gLogin','gSetup','gNo'].forEach(i=>$(i).hidden=i!=='g'+w&&!(w==='loading'&&i==='gLoading'));$('gLoading').hidden=w!=='loading';$('gLogin').hidden=w!=='Login';$('gSetup').hidden=w!=='Setup';$('gNo').hidden=w!=='No';
@@ -4070,7 +4070,7 @@ $('gSetup').addEventListener('submit',async e=>{
   e.preventDefault();const err=t=>{$('gsErr').textContent=t};const name=$('gsName').value.trim(),un=$('gsUser').value.trim().toLowerCase(),pw=$('gsPass').value;
   if(!claudeRole.admin)return err('Sirf owner/editor ye kar sakta hai.');
   if(!/^[a-z0-9._-]{3,32}$/.test(un))return err('Username 3–32 characters: chhote harf, number, . _ -');
-  if(!pwCheck(pw,$('gsMeter'),$('gsRules')))return err('Password qawaid poore nahi: 8+ characters, harf aur number, aur aam password nahi.');
+  if(!pwCheck(pw,$('gsMeter'),$('gsRules')))return err('Password must be at least 6 characters and not a common password.');
   if(pw!==$('gsPass2').value)return err('Dono password ek jaise nahi.');
   const cred=await makeCred(pw);let u=U.find(x=>x.username===un);
   if(u){if(setupMode!=='reset')return err('Ye username pehle se hai.');u=Object.assign(u,cred,{role:'admin',off:0,...(name?{name}:{})});audit('Admin password reset (owner)',un)}
@@ -4105,7 +4105,7 @@ $('myPw').addEventListener('submit',async e=>{e.preventDefault();const m=t=>{$('
 $('uAdd').addEventListener('submit',async e=>{e.preventDefault();const m=t=>{$('uMsg').textContent=t};if(!role.admin)return;
   const name=$('uName').value.trim(),un=$('uUser').value.trim().toLowerCase(),pw=$('uPass').value;
   if(!name)return m('Naam likhein.');if(!/^[a-z0-9._-]{3,32}$/.test(un))return m('Username 3–32 characters: chhote harf, number, . _ -');
-  if(U.some(x=>x.username===un))return m('Ye username pehle se hai.');if(!pwCheck(pw))return m('Password: 8+ characters, harf aur number, aur aam password nahi.');
+  if(U.some(x=>x.username===un))return m('Ye username pehle se hai.');if(!pwCheck(pw))return m('Password must be at least 6 characters and not a common password.');
   U.push({id:'u'+Date.now().toString(36),name,username:un,role:$('uRole').value,created:todayISO(),...await makeCred(pw)});saveUsers();audit('User added',`${name} (${un}) · ${ROLE_L[$('uRole').value]}`);
   ['uName','uUser','uPass'].forEach(i=>$(i).value='');m(`${name} ka account ban gaya. Username aur password unhein de dein.`);renderUsers()});
 $('uT').addEventListener('click',e=>{const b=e.target.closest('[data-eedit],[data-edel],[data-esave],[data-ecancel],[data-dgo]');if(!b||!role.admin)return;const m=t=>{$('uMsg').textContent=t};

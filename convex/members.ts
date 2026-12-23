@@ -5,6 +5,7 @@ import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { vRole } from "./schema";
 import type { Role } from "./lib/access";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { forbidden, getMember, requireRole } from "./lib/access";
 
 async function usernameOf(ctx: QueryCtx, userId: Id<"users">) {
@@ -105,8 +106,23 @@ export const recentChanges = query({
 });
 
 /* ---------- admin: add user, rename, reset password ---------- */
-const MIN_PW = 10; // same as the sign-up form (library default)
+const MIN_PW = 6; // minimum password length for accounts made or changed by the owner / admin / the user themselves
 const USER_RE = /^[A-Za-z0-9._-]{3,32}$/;
+
+// The auth library refuses passwords under 8 (10 at sign-up). To allow 6+ we append a fixed suffix to
+// short passwords before they reach the library; the sign-in page does the same, so nothing changes for
+// passwords of 10 or more characters.
+const PW_PAD = "\u00b7qmc-pw\u00b7";
+const libPw = (p: string) => (p.length >= 10 ? p : p + PW_PAD);
+const LIB_MIN = 8;
+const WEAK = new Set(["123456", "1234567", "12345678", "111111", "000000", "654321", "123123", "121212", "password", "qwerty", "abc123", "123abc", "admin1", "admin123", "qmc123", "qmc1234", "pakistan"]);
+/** Our own rules: 6+ characters, not blank-edged, not a very common password. Returns a message or null. */
+const pwProblem = (p: string): string | null =>
+  p.length < MIN_PW ? `Password must be at least ${MIN_PW} characters.`
+  : p !== p.trim() ? "Password ke shuru ya aakhir mein space nahi ho sakta."
+  : p.length > 100 ? "Password is too long."
+  : WEAK.has(p.toLowerCase()) ? "Ye password bohat aam hai — koi aur chunein."
+  : null;
 
 const pwMessage = (e: { error: string; minimumLength?: number; maximumLength?: number }) =>
   e.error === "PASSWORD_TOO_SHORT"
@@ -144,7 +160,9 @@ export const addUser = mutation({
     const userId = await ctx.db.insert("users", {});
     const u = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
     if (!u.success) forbidden("Username qabool nahi hua.");
-    const p = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId, password, minimumLength: MIN_PW });
+    const bad = pwProblem(password);
+    if (bad) forbidden(bad);
+    const p = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId, password: libPw(password), minimumLength: LIB_MIN });
     if (!p.success) forbidden(pwMessage(p.userError as { error: string; minimumLength?: number })); // throwing rolls the new user back
     await ctx.db.insert("members", { userId, role });
     return null;
@@ -171,8 +189,29 @@ export const resetPassword = mutation({
     const me = await requireRole(ctx, "admin");
     if (me.userId === userId) forbidden("Apna password 'My account' se badlein.");
     await manageable(ctx, me, userId);
-    const p = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId, password, minimumLength: MIN_PW });
+    const bad = pwProblem(password);
+    if (bad) forbidden(bad);
+    const p = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId, password: libPw(password), minimumLength: LIB_MIN });
     if (!p.success) forbidden(pwMessage(p.userError as { error: string; minimumLength?: number }));
     return null;
+  },
+});
+
+/** A signed-in user changes their own password (library default would force 10+, we allow 6+). */
+export const changeMyPassword = mutation({
+  args: { currentPassword: v.string(), newPassword: v.string() },
+  returns: v.any(),
+  handler: async (ctx, { currentPassword, newPassword }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return { success: false, userError: { error: "NOT_LOGGED_IN" } };
+    const ver = await ctx.runMutation(components.authPassword.public.verifyPassword, { userId, password: libPw(currentPassword) });
+    if (!ver.success) {
+      return { success: false, userError: ver.userError.error === "RATE_LIMITED" ? ver.userError : { error: "INVALID_CREDENTIALS" } };
+    }
+    const bad = pwProblem(newPassword);
+    if (bad) return { success: false, userError: { error: newPassword.length < MIN_PW ? "PASSWORD_TOO_SHORT" : "PASSWORD_TOO_COMMON", minimumLength: MIN_PW, message: bad } };
+    const p = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId, password: libPw(newPassword), minimumLength: LIB_MIN });
+    if (!p.success) return { success: false, userError: p.userError };
+    return { success: true };
   },
 });

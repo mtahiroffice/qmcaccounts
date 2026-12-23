@@ -13,7 +13,7 @@ const API = {
   signUp: fn("auth:signUpWithUsernamePassword"),
   refresh: fn("auth:refreshSession"),
   signOut: fn("auth:signOut"),
-  changePassword: fn("auth:changePassword"),
+  changePassword: fn("members:changeMyPassword"),
   me: fn("members:me"),
   names: fn("members:names"),
   members: fn("members:list"),
@@ -165,6 +165,10 @@ const downloads = {
 };
 
 /* ---------- sign-in screen ---------- */
+// Short passwords (6–9 characters) get a fixed suffix before they reach the auth library, which needs 8+.
+// The server applies the same rule when it sets or changes a password (convex/members.ts).
+const PW_PAD = "\u00b7qmc-pw\u00b7";
+const libPw = (p) => (p.length >= 10 ? p : p + PW_PAD);
 let signUpMode = false;
 const ERR = {
   INVALID_CREDENTIALS: "Username ya password ghalat hai.",
@@ -189,24 +193,26 @@ const errText = (u) => {
 };
 
 /* password rules + strength */
-const COMMON = ["password", "12345678", "123456789", "qwerty123", "11111111", "pakistan", "password1", "abc12345", "iloveyou", "admin123", "qmc12345"];
+const COMMON = ["123456", "1234567", "111111", "000000", "654321", "123123", "121212", "qwerty", "abc123", "123abc", "admin1", "qmc123", "qmc1234", "password", "12345678", "123456789", "qwerty123", "11111111", "pakistan", "password1", "abc12345", "iloveyou", "admin123", "qmc12345"];
 const RULES = [
-  ["10+ characters", (p) => p.length >= 10],
+  ["6+ characters", (p) => p.length >= 6],
   ["Harf (a-z)", (p) => /[A-Za-z]/.test(p)],
   ["Number (0-9)", (p) => /\d/.test(p)],
   ["Bara + chhota harf", (p) => /[a-z]/.test(p) && /[A-Z]/.test(p)],
   ["Nishan (!@#…)", (p) => /[^A-Za-z0-9]/.test(p)],
   ["Aam password nahi", (p) => p.length > 0 && !COMMON.includes(p.toLowerCase())],
 ];
-const REQUIRED = [0, 1, 2, 5]; // must pass to create or change a password
-function strength(p, meterEl, rulesEl) {
+const REQUIRED = [0, 5]; // 6+ characters and not a common password
+const SIGNUP_MIN = 10; // self sign-up still goes through the library, which needs 10+
+function strength(p, meterEl, rulesEl, min = 6) {
   const ok = RULES.map(([, f]) => f(p));
+  ok[0] = p.length >= min;
   const score = ok.filter(Boolean).length + (p.length >= 12 ? 1 : 0);
   const pct = Math.min(100, Math.round((score / 7) * 100));
   const col = pct < 45 ? "var(--red)" : pct < 75 ? "var(--warn)" : "var(--g)";
   meterEl.style.width = (p ? pct : 0) + "%";
   meterEl.style.background = col;
-  rulesEl.innerHTML = RULES.map(([t], i) => `<li class="${ok[i] ? "ok" : ""}">${t}${REQUIRED.includes(i) ? "" : " <span style='opacity:.6'>(behtar)</span>"}</li>`).join("");
+  rulesEl.innerHTML = RULES.map(([t], i) => `<li class="${ok[i] ? "ok" : ""}">${i === 0 ? min + "+ characters" : t}${REQUIRED.includes(i) ? "" : " <span style='opacity:.6'>(better)</span>"}</li>`).join("");
   return REQUIRED.every((i) => ok[i]);
 }
 const device = () => {
@@ -247,7 +253,7 @@ function setMode(up) {
   $("gConfirmWrap").hidden = !up;
   $("gErr").textContent = "";
   $("gTries").textContent = "";
-  if (up) strength($("gPass").value, $("gMeter"), $("gRules"));
+  if (up) strength($("gPass").value, $("gMeter"), $("gRules"), SIGNUP_MIN);
 }
 $("gToggle").onclick = () => setMode(!signUpMode);
 $("gShow").onclick = () => {
@@ -259,7 +265,7 @@ $("gShow").onclick = () => {
 };
 const capsCheck = (e) => { $("gCaps").textContent = e.getModifierState && e.getModifierState("CapsLock") ? "Caps Lock on hai" : ""; };
 ["keydown", "keyup"].forEach((t) => { $("gPass").addEventListener(t, capsCheck); $("gPass2").addEventListener(t, capsCheck); });
-$("gPass").addEventListener("input", () => { if (signUpMode) strength($("gPass").value, $("gMeter"), $("gRules")); });
+$("gPass").addEventListener("input", () => { if (signUpMode) strength($("gPass").value, $("gMeter"), $("gRules"), SIGNUP_MIN); });
 
 $("gateForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -269,13 +275,13 @@ $("gateForm").addEventListener("submit", async (e) => {
   $("gErr").textContent = "";
   if (!username || !password) { $("gErr").textContent = "Username aur password dono likhein."; return; }
   if (signUpMode) {
-    if (!strength(password, $("gMeter"), $("gRules"))) { $("gErr").textContent = "Password qawaid poore nahi: kam az kam 8 characters, harf aur number, aur aam password nahi."; return; }
+    if (!strength(password, $("gMeter"), $("gRules"), SIGNUP_MIN)) { $("gErr").textContent = "Password must be at least 10 characters for self sign-up, and not a common password."; return; }
     if (password !== $("gPass2").value) { $("gErr").textContent = "Dono password ek jaise nahi."; return; }
   }
   $("gBtn").disabled = true;
   try {
     // Over plain HTTPS (not the live socket) so it answers or fails even when websockets are blocked.
-    const r = await timed(http.mutation(signUpMode ? API.signUp : API.signIn, { username, password }), 30000);
+    const r = await timed(http.mutation(signUpMode ? API.signUp : API.signIn, { username, password: libPw(password) }), 30000);
     if (r.status === "complete") {
       try { $("gRemember").checked ? localStorage.setItem(REMEMBER, username) : localStorage.removeItem(REMEMBER); } catch {}
       await auth.setSession(r.tokens);
@@ -402,7 +408,7 @@ function extras(me) {
   $("pwNew").addEventListener("input", () => strength($("pwNew").value, $("pwMeter"), $("pwRules")));
   $("pwForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!strength($("pwNew").value, $("pwMeter"), $("pwRules"))) { $("pwMsg").textContent = "Naya password qawaid poore nahi karta."; return; }
+    if (!strength($("pwNew").value, $("pwMeter"), $("pwRules"))) { $("pwMsg").textContent = "New password must be at least 6 characters and not a common password."; return; }
     const r = await client
       .mutation(API.changePassword, { currentPassword: $("pwOld").value, newPassword: $("pwNew").value })
       .catch(() => null);
@@ -443,7 +449,7 @@ function extras(me) {
           : `<b>${esc(m.username || "(no name)")}</b>${self ? ' <span class="hint">· you</span>' : ""}`;
         let act = "";
         if (edId === m.userId) act = `<span style="display:flex;gap:6px"><button class="btn-sm primary" data-esave="${uid}">Save</button><button class="btn-sm" data-ecancel>Cancel</button></span>`;
-        else if (rsId === m.userId) act = `<span style="display:flex;gap:6px;flex-wrap:wrap"><input type="password" data-rspw="${uid}" placeholder="New password (10+)" autocomplete="new-password" aria-label="New password" style="min-height:36px;min-width:170px"><button class="btn-sm primary" data-rsgo="${uid}">Set password</button><button class="btn-sm" data-ecancel>Cancel</button></span>`;
+        else if (rsId === m.userId) act = `<span style="display:flex;gap:6px;flex-wrap:wrap"><input type="password" data-rspw="${uid}" placeholder="New password (6+)" autocomplete="new-password" aria-label="New password" style="min-height:36px;min-width:170px"><button class="btn-sm primary" data-rsgo="${uid}">Set password</button><button class="btn-sm" data-ecancel>Cancel</button></span>`;
         else if (rmId === m.userId) act = `<span style="display:flex;gap:6px"><button class="btn-danger btn-sm" data-rmgo="${uid}">Haan, delete</button><button class="btn-sm" data-rmx>Cancel</button></span>`;
         else if (canManage) act = `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-sm" data-ued="${uid}">Edit</button>${self ? "" : `<button class="btn-sm" data-urs="${uid}">Reset password</button>`}${m.role === "owner" || self ? "" : `<button class="btn-sm" data-rm="${uid}">Delete</button>`}</span>`;
         return `<tr><td class="l">${nameCell}</td><td class="l">${locked ? ROLES[m.role] : `<select data-uid="${uid}" aria-label="Role">${opts}</select>`}</td><td>${new Date(m.joined).toLocaleDateString("en-GB")}</td><td class="l">${act}</td></tr>`;
@@ -469,7 +475,7 @@ function extras(me) {
     }
     if (b.dataset.rsgo) {
       const pw = b.closest("tr").querySelector("[data-rspw]").value;
-      if (!RULES.every(([, f], i) => !REQUIRED.includes(i) || f(pw))) return say("Naya password: 10+ characters, harf aur number, aur aam password nahi.");
+      if (!RULES.every(([, f], i) => !REQUIRED.includes(i) || f(pw))) return say("New password: at least 6 characters and not a common password.");
       try { await client.mutation(API.resetPw, { userId: b.dataset.rsgo, password: pw }); say("Password reset ho gaya — naya password user ko de dein."); rsId = null; }
       catch (err) { say(err?.data?.message || "Password reset nahi hua."); }
       return drawUsers(lastList);
@@ -494,7 +500,7 @@ function extras(me) {
     e.preventDefault();
     const un = $("nuUser").value.trim(), pw = $("nuPass").value;
     if (!/^[A-Za-z0-9._-]{3,32}$/.test(un)) return say("Username 3–32 characters: harf, number, . _ -");
-    if (!strength(pw, $("nuMeter"), $("nuRules"))) return say("Password: 10+ characters, harf aur number, aur aam password nahi.");
+    if (!strength(pw, $("nuMeter"), $("nuRules"))) return say("Password must be at least 6 characters and not a common password.");
     $("nuBtn").disabled = true;
     try {
       await client.mutation(API.addUser, { username: un, password: pw, role: $("nuRole").value });
