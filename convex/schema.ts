@@ -79,6 +79,10 @@ export default defineSchema({
     success: v.boolean(),
     reason: v.optional(v.string()),
     device: v.optional(v.string()),
+    ip: v.optional(v.string()),
+    city: v.optional(v.string()),
+    region: v.optional(v.string()),
+    country: v.optional(v.string()),
   })
     .index("by_userId", ["userId"])
     .index("by_username", ["username"]),

@@ -1358,8 +1358,14 @@ header nav a[aria-current=page] svg{stroke:#5eead4}
     <div class="box" id="myBox2">
       <h3>Login history</h3>
       <p id="lhSub">Har sign-in ka record — kamyab aur nakaam.</p>
-      <div class="scroll"><table id="lhT"><thead><tr><th>When</th><th class="l">Username</th><th class="l">Result</th><th class="l">Device</th></tr></thead><tbody></tbody></table></div>
-    </div>
+      <div id="lhTools" class="foot" hidden style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="lhFilter" aria-label="Filter"><option value="all">All attempts</option><option value="fail">Failed only</option><option value="ok">Signed in only</option></select>
+        <input id="lhSearch" type="search" placeholder="Search user, IP, city, device" aria-label="Search login history" style="min-width:220px">
+        <span id="lhCount" class="hint"></span>
+        <button class="btn-sm" id="lhCsv" type="button">Download CSV</button>
+      </div>
+      <div class="scroll"><table id="lhT"><thead><tr><th>When</th><th class="l">Username</th><th class="l">Result</th><th class="l">IP address</th><th class="l">Location</th><th class="l">Device</th></tr></thead><tbody></tbody></table></div>
+          </div>
     <div class="box" id="dbBox">
       <h3>Database file (backup &amp; restore)</h3>
       <p>Poora record ek file mein: SQLite database (.sqlite), MS Access mein import ke liye Excel, aur restore ke liye backup. Hafte mein kam az kam ek dafa download karke mehfooz jagah rakhein.</p>

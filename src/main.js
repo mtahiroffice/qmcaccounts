@@ -238,6 +238,15 @@ const device = () => {
   return `${b}${o ? " on " + o : ""}`;
 };
 
+// IP + place as seen by Vercel (see api/whoami.js); null if unavailable, so sign-in never depends on it.
+const getGeo = async () => {
+  try {
+    const r = await timed(fetch("/api/whoami", { cache: "no-store" }), 4000);
+    if (!r.ok) return null;
+    const g = await r.json();
+    return g && typeof g.ip === "string" ? { ip: g.ip, city: g.city || "", region: g.region || "", country: g.country || "" } : null;
+  } catch { return null; }
+};
 const timed = (p, ms) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 const REMEMBER = "qmc-remember-username";
@@ -303,7 +312,7 @@ $("gateForm").addEventListener("submit", async (e) => {
       await auth.setSession(r.tokens);
       $("gPass").value = $("gPass2").value = "";
       delete fails[username.toLowerCase()];
-      client.mutation(API.tagDevice, { device: device() }).catch(() => {});
+      getGeo().then((geo) => client.mutation(API.tagDevice, { device: device(), ...(geo ? { geo } : {}) })).catch(() => {});
     } else {
       const u = r.userError;
       $("gErr").textContent = errText(u);
@@ -311,7 +320,7 @@ $("gateForm").addEventListener("submit", async (e) => {
         const k = username.toLowerCase();
         fails[k] = (fails[k] || 0) + 1;
         $("gTries").textContent = u?.error === "RATE_LIMITED" ? "" : `${fails[k]} ghalat koshish${fails[k] > 1 ? "en" : ""}`;
-        client.mutation(API.logFailed, { username, reason: u?.error || "ERROR", device: device() }).catch(() => {});
+        getGeo().then((geo) => client.mutation(API.logFailed, { username, reason: u?.error || "ERROR", device: device(), ...(geo ? { geo } : {}) })).catch(() => {});
         if (u?.error === "RATE_LIMITED") { lockUntil = Date.now() + (u.retryAfterMs || 60000); lockCountdown(); }
       }
     }
@@ -437,12 +446,34 @@ function extras(me) {
   });
   const escH = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const REASON = { INVALID_CREDENTIALS: "Ghalat password", USER_NOT_FOUND: "Username nahi mila", RATE_LIMITED: "Locked (bohat koshishen)" };
-  $("lhSub").textContent = admin ? "Sab users ke sign-in — aakhri 300." : "Aap ke apne sign-in — aakhri 50.";
-  client.onUpdate(API.history, {}, (rows) => {
+  $("lhSub").textContent = admin ? "Sab users ke sign-in aur ghalat koshishen — IP, location, device ke saath (aakhri 1000)." : "Aap ke apne sign-in — aakhri 50.";
+  let lhRows = [];
+  const lhPlace = (r) => [r.city, r.region, r.country].filter(Boolean).join(", ");
+  const lhView = () => {
+    const f = $("lhFilter").value, q = $("lhSearch").value.trim().toLowerCase();
+    return lhRows.filter((r) => (f === "all" || (f === "ok") === r.success) && (!q || [r.username, r.ip, lhPlace(r), r.device, REASON[r.reason] || r.reason].join(" ").toLowerCase().includes(q)));
+  };
+  const lhDraw = () => {
+    const v = lhView(), fails = lhRows.filter((r) => !r.success).length;
+    $("lhCount").textContent = `${v.length} of ${lhRows.length} shown · ${fails} failed`;
     $("lhT").tBodies[0].innerHTML =
-      rows.map((r) => `<tr><td>${new Date(r.at).toLocaleString("en-GB")}</td><td class="l">${escH(r.username)}</td><td class="l">${r.success ? "Signed in" : `<span class="neg">Failed · ${escH(REASON[r.reason] || r.reason || "")}</span>`}</td><td class="l">${escH(r.device || "")}</td></tr>`).join("") ||
-      '<tr><td colspan="4" class="empty">Abhi koi record nahi.</td></tr>';
-  });
+      v.map((r) => `<tr><td>${new Date(r.at).toLocaleString("en-GB")}</td><td class="l">${escH(r.username)}</td><td class="l">${r.success ? "Signed in" : `<span class="neg">Failed · ${escH(REASON[r.reason] || r.reason || "")}</span>`}</td><td class="l">${escH(r.ip || "")}</td><td class="l">${escH(lhPlace(r))}</td><td class="l">${escH(r.device || "")}</td></tr>`).join("") ||
+      '<tr><td colspan="6" class="empty">Abhi koi record nahi.</td></tr>';
+  };
+  $("lhTools").hidden = !admin;
+  $("lhFilter").onchange = lhDraw;
+  $("lhSearch").oninput = lhDraw;
+  $("lhCsv").onclick = () => {
+    const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+    const lines = [["When", "Username", "Result", "Reason", "IP", "City", "Region", "Country", "Device"].map(q).join(",")].concat(
+      lhView().map((r) => [new Date(r.at).toLocaleString("en-GB"), r.username, r.success ? "Signed in" : "Failed", REASON[r.reason] || r.reason || "", r.ip, r.city, r.region, r.country, r.device].map(q).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" }));
+    a.download = "QMC login history.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  client.onUpdate(API.history, {}, (rows) => { lhRows = rows; lhDraw(); });
   if (!admin) return;
   $("usersBox").hidden = false;
   $("srvLogBox").hidden = false;
