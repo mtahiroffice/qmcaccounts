@@ -4289,7 +4289,7 @@ async function connect(){
   if(!db){clearTimeout(slow);local=true;lsLoad();ready=true;status('Saving in this browser only');renderAll();uLoaded=true;gateCheck();return}
   const need=['h','c','m','j','e','cl','st','pr','av','au','dr','u','hr'],seen=new Set();
   const done=k=>{seen.add(k);bump();if(seen.size>=need.length&&!ready){ready=true;clearTimeout(slow);status('All changes saved');renderAll();gateCheck()}else if(ready)renderView()};
-  let failAt=0;const fail=e=>{clearTimeout(slow);try{console.warn('storage error',e)}catch(_){}const n=Date.now();if(n-failAt<60000)return;failAt=n;const m=e&&e.message?String(e.message).replace(/\s+/g,' ').slice(0,100):'';status('Storage not reachable — changes may not save'+(m?' ('+m+')':''))};
+  let failAt=0;const fail=e=>{clearTimeout(slow);try{console.warn('storage error',e)}catch(_){}if(/InvalidAuthHeader|token|expired|authenticat|failed to fetch|network|timeout/i.test(String(e&&e.message||e)))return;const n=Date.now();if(n-failAt<60000)return;failAt=n;const m=e&&e.message?String(e.message).replace(/\s+/g,' ').slice(0,100):'';status('Storage not reachable — changes may not save'+(m?' ('+m+')':''))};
   const coll=(name,key,fn)=>db.collection(name).onSnapshot(s=>{fn(s.docs);done(key)},fail);
   db.doc('config/users').onSnapshot(s=>{U=s.exists?(s.data().users||[]).map(u=>({...u})):[];uLoaded=true;if(appUser)appUser=U.find(x=>x.id===appUser.id)||null;done('u');gateCheck()},()=>{uLoaded=true;gateCheck()});
   db.doc('config/heads').onSnapshot(s=>{if(s.exists){const d=s.data();H={income:(d.income||[]).map(h=>({...h})),expense:(d.expense||[]).map(h=>({...h}))}}done('h')},fail);

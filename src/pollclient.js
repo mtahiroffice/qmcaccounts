@@ -11,13 +11,28 @@ export class PollClient {
     this.fetchToken = null;
     this.timer = null;
   }
-  async _auth() {
+  _expSoon(t) {
+    try {
+      const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      return !p.exp || p.exp * 1000 - Date.now() < 90000;
+    } catch { return false; }
+  }
+  async _auth(force = false) {
     if (!this.fetchToken) return;
     try {
-      const t = await this.fetchToken({ forceRefreshToken: false });
-      if (t) this.h.setAuth(t); // a missing token is a refresh in progress: keep the last one rather than querying signed-out
+      const t = await this.fetchToken({ forceRefreshToken: force || !this.tok || this._expSoon(this.tok) });
+      if (t) { this.tok = t; this.h.setAuth(t); } // a missing token is a refresh in progress: keep the last one
     } catch {
       /* keep the last token */
+    }
+  }
+  async _retry(fn) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!/InvalidAuthHeader|token expired|could not validate token|unauthenticated/i.test(String(e && e.message || e))) throw e;
+      await this._auth(true); // the token went stale: get a fresh one and try once more
+      return await fn();
     }
   }
   setAuth(fetchToken) {
@@ -26,11 +41,11 @@ export class PollClient {
   }
   async query(ref, args) {
     await this._auth();
-    return this.h.query(ref, args);
+    return this._retry(() => this.h.query(ref, args));
   }
   async mutation(ref, args) {
     await this._auth();
-    const r = await this.h.mutation(ref, args);
+    const r = await this._retry(() => this.h.mutation(ref, args));
     this.kick();
     return r;
   }
@@ -49,7 +64,7 @@ export class PollClient {
     s.busy = true;
     try {
       await this._auth();
-      const r = await this.h.query(s.ref, s.args);
+      const r = await this._retry(() => this.h.query(s.ref, s.args));
       s.lastErr = "";
       s.fails = 0;
       const j = JSON.stringify(r === undefined ? null : r);
@@ -58,7 +73,7 @@ export class PollClient {
       // Network blips, bad gateway pages and rate limits are temporary: keep the last data and try again.
       // Anything else is reported, but only after it repeats, so one hiccup doesn't raise an alarm.
       const m = String(e && e.message || e);
-      const transient = e instanceof TypeError || e instanceof SyntaxError || /\b(429|50\d)\b|timeout|failed to fetch|unexpected token/i.test(m);
+      const transient = e instanceof TypeError || e instanceof SyntaxError || /\b(429|50\d)\b|timeout|failed to fetch|unexpected token|InvalidAuthHeader|token expired|could not validate token/i.test(m);
       s.fails = (s.fails || 0) + 1;
       if (s.fails < (transient ? 6 : 2)) return;
       if (m !== s.lastErr) { s.lastErr = m; if (s.err && this.subs.has(s)) s.err(e); }
