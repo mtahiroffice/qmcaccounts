@@ -65,9 +65,9 @@ export const history = query({
   ),
   handler: async (ctx) => {
     const me = await requireRole(ctx, "viewer");
-    const rows = atLeast(me.role, "admin")
-      ? await ctx.db.query("logins").order("desc").take(1000)
-      : await ctx.db.query("logins").withIndex("by_userId", (q) => q.eq("userId", me.userId)).order("desc").take(50);
+    // Login history (IPs, places, failed attempts) is for administrators only.
+    if (!atLeast(me.role, "admin")) return [];
+    const rows = await ctx.db.query("logins").order("desc").take(1000);
     return rows.map((r) => ({ at: r._creationTime, username: r.username, success: r.success, reason: r.reason, device: r.device, ip: r.ip, city: r.city, region: r.region, country: r.country }));
   },
 });

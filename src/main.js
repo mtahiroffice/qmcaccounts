@@ -446,7 +446,9 @@ function extras(me) {
   });
   const escH = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const REASON = { INVALID_CREDENTIALS: "Ghalat password", USER_NOT_FOUND: "Username nahi mila", RATE_LIMITED: "Locked (bohat koshishen)" };
-  $("lhSub").textContent = admin ? "Sab users ke sign-in aur ghalat koshishen — IP, location, device ke saath (aakhri 1000)." : "Aap ke apne sign-in — aakhri 50.";
+  $("myBox2").hidden = !admin;
+  if (admin) {
+  if (admin) $("lhSub").textContent = "Sab users ke sign-in aur ghalat koshishen — IP, location, device ke saath (aakhri 1000).";
   let lhRows = [];
   const lhPlace = (r) => [r.city, r.region, r.country].filter(Boolean).join(", ");
   const lhView = () => {
@@ -474,6 +476,7 @@ function extras(me) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   client.onUpdate(API.history, {}, (rows) => { lhRows = rows; lhDraw(); });
+  }
   if (!admin) return;
   $("usersBox").hidden = false;
   $("srvLogBox").hidden = false;
