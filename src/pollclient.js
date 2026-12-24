@@ -15,9 +15,9 @@ export class PollClient {
     if (!this.fetchToken) return;
     try {
       const t = await this.fetchToken({ forceRefreshToken: false });
-      if (t) this.h.setAuth(t); else this.h.clearAuth();
+      if (t) this.h.setAuth(t); // a missing token is a refresh in progress: keep the last one rather than querying signed-out
     } catch {
-      this.h.clearAuth();
+      /* keep the last token */
     }
   }
   setAuth(fetchToken) {
@@ -51,11 +51,16 @@ export class PollClient {
       await this._auth();
       const r = await this.h.query(s.ref, s.args);
       s.lastErr = "";
+      s.fails = 0;
       const j = JSON.stringify(r === undefined ? null : r);
       if (!s.has || j !== s.last) { s.has = true; s.last = j; if (this.subs.has(s)) s.cb(r); }
     } catch (e) {
-      if (e instanceof TypeError) return; // network blip: keep the last data, try again next round
+      // Network blips, bad gateway pages and rate limits are temporary: keep the last data and try again.
+      // Anything else is reported, but only after it repeats, so one hiccup doesn't raise an alarm.
       const m = String(e && e.message || e);
+      const transient = e instanceof TypeError || e instanceof SyntaxError || /\b(429|50\d)\b|timeout|failed to fetch|unexpected token/i.test(m);
+      s.fails = (s.fails || 0) + 1;
+      if (s.fails < (transient ? 6 : 2)) return;
       if (m !== s.lastErr) { s.lastErr = m; if (s.err && this.subs.has(s)) s.err(e); }
     } finally {
       s.busy = false;

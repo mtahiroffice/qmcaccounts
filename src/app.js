@@ -2610,7 +2610,7 @@ async function connect(){
   if(!db){clearTimeout(slow);local=true;lsLoad();ready=true;status('Saving in this browser only');renderAll();return}
   const need=['h','c','m','j','e','cl','st','pr','av','au','dr','hr'],seen=new Set();
   const done=k=>{seen.add(k);bump();if(seen.size>=need.length&&!ready){ready=true;clearTimeout(slow);status('All changes saved');renderAll()}else if(ready)renderView()};
-  const fail=()=>{clearTimeout(slow);status('Storage not reachable — changes may not save')};
+  let failAt=0;const fail=e=>{clearTimeout(slow);try{console.warn('storage error',e)}catch(_){}const n=Date.now();if(n-failAt<60000)return;failAt=n;const m=e&&e.message?String(e.message).replace(/\s+/g,' ').slice(0,100):'';status('Storage not reachable — changes may not save'+(m?' ('+m+')':''))};
   const coll=(name,key,fn)=>db.collection(name).onSnapshot(s=>{fn(s.docs);done(key)},fail);
   db.doc('config/heads').onSnapshot(s=>{if(s.exists){const d=s.data();H={income:(d.income||[]).map(h=>({...h})),expense:(d.expense||[]).map(h=>({...h}))}}done('h')},fail);
   db.doc('config/coa').onSnapshot(s=>{if(s.exists){const d=s.data();C={accounts:(d.accounts||[]).map(a=>({...a})),start:d.start||'',org:d.org||'Qadir Medical Complex',addr:d.addr||''};for(const a of DEF_COA)if(!C.accounts.some(x=>x.id===a.id))C.accounts.push({...a})}done('c')},fail);
