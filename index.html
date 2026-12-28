@@ -784,7 +784,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <label>Chhorne ki tareekh<input name="left" type="date"></label>
         <label class="full">Notes<input name="notes"></label>
         <p class="hint full" id="empMsg" style="margin:0"></p>
-        <div class="foot full"><button class="primary" type="submit">Save employee</button><button type="button" id="empCancel">Cancel</button></div>
+        <div class="foot full"><button class="primary" type="submit">Save employee</button><button type="button" id="empCancel">Cancel</button><button type="button" id="empDel" class="danger" hidden style="margin-left:auto">Delete employee</button></div>
       </form>
     </div>
   </div>
@@ -1561,6 +1561,7 @@ if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 })();
 </script><!--/i18n-->
 <script type="module" src="/src/main.js"></script>
+<style id="dangerBtn">button.danger{color:#b91c1c;border-color:#fecaca}button.danger:hover{background:#fee2e2}[data-theme=dark] button.danger{color:#fca5a5;border-color:#7f1d1d}[data-theme=dark] button.danger:hover{background:#450a0a}</style>
 <style id="gateX">
 #gate{background:radial-gradient(1000px 640px at 6% 0,#0e5560 0,transparent 60%),radial-gradient(800px 560px at 100% 100%,#3b2040 0,transparent 55%),#041b22}
 #gate::before{background:#1fb5a0;opacity:.24}#gate::after{background:#ff6b5e;opacity:.14}

@@ -478,15 +478,27 @@ function attSet(sid,d,ch){
 function renderEmp(){
   const showLeft=$('empShowLeft').checked,ad=empOk()&&ready;
   const list=Object.values(ST).filter(s=>showLeft||(!s.off&&s.status!=='left')).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
-  $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
+  $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button>${payOk()?` <button data-empdel="${esc(s.id)}" class="danger">Delete</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
   $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
 }
 const EMP_NUM=['salary','otRate','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
   empEdit=id||null;const s=id?ST[id]:{status:'active',join:todayISO()};const f=$('empF');if(!f.dataset.gt){f.dataset.gt=1;f.elements.gender.addEventListener('change',empSyncTitle)}
-  $('empTitle').textContent=id?'Edit · '+s.name:'Naya employee';$('empMsg').textContent='';
+  $('empTitle').textContent=id?'Edit · '+s.name:'Naya employee';$('empMsg').textContent='';{const b=$('empDel');b.hidden=!(id&&payOk());delete b.dataset.c;b.textContent='Delete employee'}
   [...f.elements].forEach(el=>{if(!el.name)return;const v=s[el.name];el.value=v==null?'':(EMP_NUM.includes(el.name)&&v!==''?Number(v).toLocaleString('en-US'):v)});
   empSyncTitle();if(s.title)f.elements.title.value=s.title;$('empDlg').hidden=false;f.elements.name.focus();
+}
+function empRefs(id){let pm=0;Object.values(PR).forEach(p=>{if(p&&p.rows&&p.rows[id])pm++});const av=Object.values(AV).filter(v=>v.staff===id).length,hr=Object.values(HRD).filter(r=>r.staff===id).length;return{pm,av,hr}}
+function delEmp(id,btn){
+  if(!payOk()){toast?.('Employee delete karne ki ijazat nahi','bad');return}
+  const s=ST[id];if(!s)return;
+  if(!btn.dataset.c){
+    const r=empRefs(id),bits=[];if(r.pm)bits.push(r.pm+' month payroll');if(r.av)bits.push(r.av+' advance/loan entries');if(r.hr)bits.push(r.hr+' HR letters');
+    btn.dataset.c=1;btn.dataset.t=btn.textContent;btn.textContent='Confirm delete';
+    const m=$('empMsg');if(m&&!$('empDlg').hidden)m.textContent=bits.length?`${s.name} ka ${bits.join(', ')} ka record mojood hai. Delete se employee list se hat jayega. Job chhorne wale ke liye delete ke bajaye Edit mein Status badlein. Dobara dabayein to delete ho jayega.`:`${s.name} delete ho jayega. Dobara dabayein to confirm hoga.`;
+    setTimeout(()=>{if(btn.isConnected&&btn.dataset.c){delete btn.dataset.c;btn.textContent=btn.dataset.t||'Delete'}},5000);return}
+  delete ST[id];write('staff/'+id,null);audit('Employee deleted',`${s.code?s.code+' ':''}${s.name} · basic ${money(s.salary)}`);
+  $('empDlg').hidden=true;bump();renderPayroll();toast?.(`${s.name} deleted`,'good');
 }
 function saveEmp(e){
   e.preventDefault();const f=$('empF'),o={};
@@ -1718,6 +1730,7 @@ document.addEventListener('click',e=>{
   const ad=t.closest('[data-avdel]');if(ad){const v=AV[ad.dataset.avdel];if(v){if(ad.dataset.c){delete AV[v.id];write('adv/'+v.id,null);audit('Staff entry deleted',`${SK_L[v.kind||'adv']} · ${staffName(v.staff)} · ${money(v.amount)} · ${v.date}`);renderAll()}else{ad.dataset.c=1;ad.textContent='Sure?'}}}
   const pt=t.closest('[data-pt]');if(pt){prTab=pt.dataset.pt;renderPayroll()}
   const ee=t.closest('[data-emped]');if(ee)openEmp(ee.dataset.emped);
+  const edl=t.closest('[data-empdel]');if(edl)delEmp(edl.dataset.empdel,edl);
   const es=t.closest('[data-empst]');if(es){prTab='stmt';renderPayroll();$('stSel').value=es.dataset.empst;renderStmt()}
   const ac=t.closest('[data-as]');if(ac&&!ac.disabled){const cur=ac.textContent||'-';attSet(ac.dataset.as,+ac.dataset.d,ATT_ORDER[(ATT_ORDER.indexOf(cur)+1)%ATT_ORDER.length]);ac.focus()}
 });
@@ -2107,7 +2120,7 @@ $('empXlPick').onclick=()=>$('empXlFile').click();
 $('empXlFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)empXlParse(f)});
 $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlApply();if(e.target.id==='empXlCancel'){empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value=''}});
 
-$('empNew').onclick=()=>openEmp(null);$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
+$('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});
 $('attT').addEventListener('keydown',e=>{const b=e.target.closest('[data-as]');if(!b)return;const k=e.key.toUpperCase(),sid=b.dataset.as,d=+b.dataset.d;
