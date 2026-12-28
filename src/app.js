@@ -541,11 +541,22 @@ function openEmp(id){
 }
 const EMP_DES=['Accountant','Cashier','Cleaner','Coordinator','Doctor','Driver','Lab Technician','Nurse','Pharmacist','Receptionist','Security Guard','Ward Boy','Ward Girl'];
 const EMP_DEPT=['Accounts','Admin','Emergency','HR','Housekeeping','IPD','Lab','OPD','OT','Pharmacy','Radiology','Reception','Ward'];
+function empRecode(){
+  const b=$('empRecode');if(!empOk()||!ready)return;
+  const list=Object.values(ST).filter(s=>/^QMC-(\d+)$/i.test(String(s.code||'').trim()));
+  if(!list.length){toast?.('No employee code starts with QMC-','good');return}
+  if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent=`Confirm: change ${list.length} code(s)`;setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},5000);return}
+  delete b.dataset.c;b.textContent=b.dataset.t;
+  const taken=new Set(Object.values(ST).map(s=>String(s.code||'').trim().toUpperCase()));let n=0,skip=[];
+  list.forEach(s=>{const nc=String(s.code).trim().replace(/^QMC-/i,'EMP-');if(taken.has(nc.toUpperCase())){skip.push(s.code);return}taken.add(nc.toUpperCase());const d={...s,code:nc};ST[s.id]=d;write('staff/'+s.id,d);n++});
+  audit('Employee codes changed',`${n} code(s) QMC- to EMP-`);bump();renderPayroll();
+  toast?.(`${n} employee code(s) changed to EMP-…${skip.length?` · skipped (EMP code already exists): ${skip.join(', ')}`:''}`,skip.length?'bad':'good');
+}
 function nextEmpCode(){
   let best=null;
   Object.values(ST).forEach(s=>{const m=/^(.*?)(\d+)$/.exec(String(s.code||'').trim());if(!m)return;const n=parseInt(m[2],10);if(!best||n>best.n)best={p:m[1],n,w:m[2].length}});
-  if(!best)return 'QMC-001';
-  return best.p+String(best.n+1).padStart(best.w,'0');
+  if(!best)return 'EMP-001';
+  return best.p.replace(/^QMC-$/i,'EMP-')+String(best.n+1).padStart(best.w,'0');
 }
 function empPick(name,presets,cur){
   const sel=document.querySelector(`#empF select[name=${name}]`),box=$(name+'New');
@@ -2253,6 +2264,7 @@ $('empXlFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)empX
 $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlApply();if(e.target.id==='empXlCancel'){empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value=''}});
 
 $('astX').onclick=()=>{$('astDlg').hidden=true};$('astF').addEventListener('submit',astAdd);$('astT').addEventListener('click',astClick);$('astRCond').onchange=astRetCond;$('astROk').onclick=astRetDo;$('astRNo').onclick=()=>{astRetId=null;$('astRet').hidden=true};
+$('empRecode').onclick=empRecode;
 $('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});

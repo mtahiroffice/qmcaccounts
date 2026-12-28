@@ -727,7 +727,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     </div>
 
     <div data-pp="emp" hidden>
-      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empXlPick">Excel upload</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
+      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empXlPick">Excel upload</button><button type="button" id="empRecode" title="Change codes like QMC-001 to EMP-001">Codes QMC- → EMP-</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
       <div id="empXlBox" hidden></div>
       <div class="scroll"><table id="empT"><thead><tr><th>Code</th><th class="l">Name</th><th class="l">Designation</th><th class="l">Department</th><th class="l">Phone</th><th>Basic</th><th>Joined</th><th class="l">Balances</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -2117,11 +2117,22 @@ function openEmp(id){
 }
 const EMP_DES=['Accountant','Cashier','Cleaner','Coordinator','Doctor','Driver','Lab Technician','Nurse','Pharmacist','Receptionist','Security Guard','Ward Boy','Ward Girl'];
 const EMP_DEPT=['Accounts','Admin','Emergency','HR','Housekeeping','IPD','Lab','OPD','OT','Pharmacy','Radiology','Reception','Ward'];
+function empRecode(){
+  const b=$('empRecode');if(!empOk()||!ready)return;
+  const list=Object.values(ST).filter(s=>/^QMC-(\d+)$/i.test(String(s.code||'').trim()));
+  if(!list.length){toast?.('No employee code starts with QMC-','good');return}
+  if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent=`Confirm: change ${list.length} code(s)`;setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},5000);return}
+  delete b.dataset.c;b.textContent=b.dataset.t;
+  const taken=new Set(Object.values(ST).map(s=>String(s.code||'').trim().toUpperCase()));let n=0,skip=[];
+  list.forEach(s=>{const nc=String(s.code).trim().replace(/^QMC-/i,'EMP-');if(taken.has(nc.toUpperCase())){skip.push(s.code);return}taken.add(nc.toUpperCase());const d={...s,code:nc};ST[s.id]=d;write('staff/'+s.id,d);n++});
+  audit('Employee codes changed',`${n} code(s) QMC- to EMP-`);bump();renderPayroll();
+  toast?.(`${n} employee code(s) changed to EMP-…${skip.length?` · skipped (EMP code already exists): ${skip.join(', ')}`:''}`,skip.length?'bad':'good');
+}
 function nextEmpCode(){
   let best=null;
   Object.values(ST).forEach(s=>{const m=/^(.*?)(\d+)$/.exec(String(s.code||'').trim());if(!m)return;const n=parseInt(m[2],10);if(!best||n>best.n)best={p:m[1],n,w:m[2].length}});
-  if(!best)return 'QMC-001';
-  return best.p+String(best.n+1).padStart(best.w,'0');
+  if(!best)return 'EMP-001';
+  return best.p.replace(/^QMC-$/i,'EMP-')+String(best.n+1).padStart(best.w,'0');
 }
 function empPick(name,presets,cur){
   const sel=document.querySelector(`#empF select[name=${name}]`),box=$(name+'New');
@@ -3830,6 +3841,7 @@ $('empXlFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)empX
 $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlApply();if(e.target.id==='empXlCancel'){empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value=''}});
 
 $('astX').onclick=()=>{$('astDlg').hidden=true};$('astF').addEventListener('submit',astAdd);$('astT').addEventListener('click',astClick);$('astRCond').onchange=astRetCond;$('astROk').onclick=astRetDo;$('astRNo').onclick=()=>{astRetId=null;$('astRet').hidden=true};
+$('empRecode').onclick=empRecode;
 $('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});
