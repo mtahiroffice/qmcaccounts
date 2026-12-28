@@ -705,7 +705,11 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     <div id="prNote"></div>
 
     <div data-pp="sheet">
-      <div class="scroll"><table id="prT"><thead><tr><th class="l">Employee</th><th>Basic</th><th>Paid days</th><th>Earned</th><th>Extra days</th><th>OT hours</th><th>OT amount</th><th>Bonus / allow.</th><th>Gross</th><th>Loan</th><th>Advance</th><th>Security</th><th>Fine</th><th>Other</th><th>Net pay</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      <div class="prtools"><div class="prsum" id="prSum"></div><input id="prQ" type="search" placeholder="Search employee, code, designation" aria-label="Search employees in salary sheet"></div>
+      <div class="scroll prscroll"><table id="prT"><thead>
+        <tr class="g1"><th rowspan="2" class="l">Employee</th><th colspan="8" class="ge">Earnings</th><th rowspan="2" class="gd">EOBI<br>deduct</th><th colspan="3" class="gl">Loan</th><th colspan="3" class="ga">Advance</th><th colspan="3" class="gs">Security</th><th rowspan="2" class="gd">Fine</th><th rowspan="2" class="gd">Other</th><th rowspan="2" class="gd">Total<br>deductions</th><th rowspan="2" class="gn">Net pay</th></tr>
+        <tr class="g2"><th class="ge">Basic</th><th class="ge">Paid days</th><th class="ge">Earned</th><th class="ge">Extra days</th><th class="ge">OT hours</th><th class="ge">OT amount</th><th class="ge">Bonus / allow.</th><th class="ge">Gross</th><th class="gl">Taken</th><th class="gl">Deduct</th><th class="gl">Balance</th><th class="ga">Taken</th><th class="ga">Deduct</th><th class="ga">Balance</th><th class="gs">Deposit</th><th class="gs">Deduct</th><th class="gs">Balance</th></tr>
+      </thead><tbody></tbody><tfoot></tfoot></table></div>
       <div class="foot" style="margin-top:12px">
         <button class="primary" id="prPost">Post payroll</button>
         <button id="prSheet">Salary sheet PDF</button>
@@ -772,6 +776,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <h4>Tankhwah</h4>
         <label>Basic salary (mahana) *<input name="salary" inputmode="decimal" required></label>
         <label>OT rate / ghanta<input name="otRate" inputmode="decimal" placeholder="Khali = basic ÷ din ÷ 8"></label>
+        <label>EOBI katauti / mahina<input name="eobi" inputmode="decimal" placeholder="Khali = koi nahi"></label>
         <label>Loan qist / mahina<input name="loanInst" inputmode="decimal"></label>
         <label>Security katauti / mahina<input name="secMonthly" inputmode="decimal"></label>
         <label>Security ki kul had (target)<input name="secTarget" inputmode="decimal" placeholder="Khali = koi had nahi"></label>
@@ -1561,6 +1566,36 @@ if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 })();
 </script><!--/i18n-->
 <script type="module" src="/src/main.js"></script>
+<style id="prSheetCss">
+.prtools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px}
+.prsum{display:flex;gap:8px;flex-wrap:wrap}
+.prsum div{border:1px solid var(--line,#dfe6e1);border-radius:10px;padding:6px 12px;background:var(--card);min-width:96px}
+.prsum b{display:block;font-size:15px}
+.prsum span{font-size:11.5px;color:var(--mute)}
+.prsum .net{background:color-mix(in srgb,var(--card) 86%,#16a34a)}
+#prQ{min-width:300px;max-width:100%}
+#prT{font-size:13px}
+#prT td,#prT th{padding:5px 6px}
+#prT td.nm{min-width:150px}
+.prscroll{max-height:72vh;overflow:auto}
+#prT{border-collapse:separate;border-spacing:0}
+#prT thead th{position:sticky;top:0;z-index:3;font-size:12px;white-space:nowrap;text-align:center;border-bottom:1px solid var(--line,#dfe6e1)}
+#prT thead tr.g2 th{top:34px;z-index:3}
+#prT thead th:first-child{z-index:5;left:0}
+#prT th.ge{background:color-mix(in srgb,var(--card) 86%,#16a34a)}
+#prT th.gd{background:color-mix(in srgb,var(--card) 86%,#dc2626)}
+#prT th.gl{background:color-mix(in srgb,var(--card) 86%,#2563eb)}
+#prT th.ga{background:color-mix(in srgb,var(--card) 86%,#d97706)}
+#prT th.gs{background:color-mix(in srgb,var(--card) 86%,#7c3aed)}
+#prT th.gn{background:color-mix(in srgb,var(--card) 80%,#16a34a)}
+#prT tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--card) 97%,#64748b)}
+#prT tbody tr:hover td{background:color-mix(in srgb,var(--card) 90%,#16a34a)}
+#prT td.bal{font-weight:600}
+#prT td.tk{color:var(--mute)}
+#prT td.sep,#prT th.sep{border-left:2px solid var(--line,#dfe6e1)}
+#prT tfoot td{font-weight:700;position:sticky;bottom:0;background:var(--card);z-index:2;border-top:2px solid var(--line,#dfe6e1)}
+#prT input{width:72px}
+</style>
 <style id="dangerBtn">button.danger{color:#b91c1c;border-color:#fecaca}button.danger:hover{background:#fee2e2}[data-theme=dark] button.danger{color:#fca5a5;border-color:#7f1d1d}[data-theme=dark] button.danger:hover{background:#450a0a}</style>
 <style id="gateX">
 #gate{background:radial-gradient(1000px 640px at 6% 0,#0e5560 0,transparent 60%),radial-gradient(800px 560px at 100% 100%,#3b2040 0,transparent 55%),#041b22}

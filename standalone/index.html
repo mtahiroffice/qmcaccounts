@@ -705,7 +705,11 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     <div id="prNote"></div>
 
     <div data-pp="sheet">
-      <div class="scroll"><table id="prT"><thead><tr><th class="l">Employee</th><th>Basic</th><th>Paid days</th><th>Earned</th><th>Extra days</th><th>OT hours</th><th>OT amount</th><th>Bonus / allow.</th><th>Gross</th><th>Loan</th><th>Advance</th><th>Security</th><th>Fine</th><th>Other</th><th>Net pay</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      <div class="prtools"><div class="prsum" id="prSum"></div><input id="prQ" type="search" placeholder="Search employee, code, designation" aria-label="Search employees in salary sheet"></div>
+      <div class="scroll prscroll"><table id="prT"><thead>
+        <tr class="g1"><th rowspan="2" class="l">Employee</th><th colspan="8" class="ge">Earnings</th><th rowspan="2" class="gd">EOBI<br>deduct</th><th colspan="3" class="gl">Loan</th><th colspan="3" class="ga">Advance</th><th colspan="3" class="gs">Security</th><th rowspan="2" class="gd">Fine</th><th rowspan="2" class="gd">Other</th><th rowspan="2" class="gd">Total<br>deductions</th><th rowspan="2" class="gn">Net pay</th></tr>
+        <tr class="g2"><th class="ge">Basic</th><th class="ge">Paid days</th><th class="ge">Earned</th><th class="ge">Extra days</th><th class="ge">OT hours</th><th class="ge">OT amount</th><th class="ge">Bonus / allow.</th><th class="ge">Gross</th><th class="gl">Taken</th><th class="gl">Deduct</th><th class="gl">Balance</th><th class="ga">Taken</th><th class="ga">Deduct</th><th class="ga">Balance</th><th class="gs">Deposit</th><th class="gs">Deduct</th><th class="gs">Balance</th></tr>
+      </thead><tbody></tbody><tfoot></tfoot></table></div>
       <div class="foot" style="margin-top:12px">
         <button class="primary" id="prPost">Post payroll</button>
         <button id="prSheet">Salary sheet PDF</button>
@@ -772,6 +776,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <h4>Tankhwah</h4>
         <label>Basic salary (mahana) *<input name="salary" inputmode="decimal" required></label>
         <label>OT rate / ghanta<input name="otRate" inputmode="decimal" placeholder="Khali = basic ÷ din ÷ 8"></label>
+        <label>EOBI katauti / mahina<input name="eobi" inputmode="decimal" placeholder="Khali = koi nahi"></label>
         <label>Loan qist / mahina<input name="loanInst" inputmode="decimal"></label>
         <label>Security katauti / mahina<input name="secMonthly" inputmode="decimal"></label>
         <label>Security ki kul had (target)<input name="secTarget" inputmode="decimal" placeholder="Khali = koi had nahi"></label>
@@ -1588,12 +1593,12 @@ const DEF_COA=[
  ['cash','1001','Cash in Hand','Cash & bank'],['bank1','1010','Bank – Main Account','Cash & bank'],['wallet','1020','JazzCash / Easypaisa','Cash & bank'],
  ['recv_panel','1101','Receivable – Panel / Insurance','Receivables'],['adv_staff','1150','Staff Advances','Receivables'],['loan_staff','1151','Staff Loans','Receivables'],
  ['fa_equip','1201','Hospital Equipment','Fixed assets',10],['fa_build','1202','Building','Fixed assets',5],['fa_furn','1203','Furniture & Fixtures','Fixed assets',10],['fa_it','1204','Computers & IT Equipment','Fixed assets',25],['fa_veh','1205','Vehicles','Fixed assets',15],['accdep','1290','Accumulated Depreciation','Fixed assets'],
- ['pay_dr','2001','Doctor Shares Payable','Payables'],['pay_sup','2002','Suppliers Payable','Payables'],['pay_sal','2003','Salaries Payable','Payables'],['sec_dep','2004','Staff Security Deposits','Payables'],
+ ['pay_dr','2001','Doctor Shares Payable','Payables'],['pay_sup','2002','Suppliers Payable','Payables'],['pay_sal','2003','Salaries Payable','Payables'],['sec_dep','2004','Staff Security Deposits','Payables'],['eobi_pay','2005','EOBI Payable','Payables'],
  ['loanpay','2101','Loans Payable','Loans'],['pharmloan','2102','Pharmacy Loan','Loans'],
  ['capital','3001','Capital – Dr Imran Qadir','Capital'],['drawings','3101','Drawings – Dr Imran Qadir','Capital'],['retained','3901','Retained Earnings','Capital'],
  ['salexp','5801','Salaries & Wages','Other expenses'],['depexp','5901','Depreciation Expense','Other expenses'],['cashdiff','5902','Cash Short / Excess','Other expenses'],['otherinc','4901','Other Income','Other income'],['fineinc','4902','Staff Fines','Other income']
 ].map(([id,code,name,group,rate])=>({id,code,name,group,type:G2T[group],...(rate?{rate}:{})}));
-const SYS_ACC=['cash','retained','accdep','depexp','salexp','cashdiff','adv_staff','loan_staff','sec_dep','fineinc'];
+const SYS_ACC=['cash','retained','accdep','depexp','salexp','cashdiff','adv_staff','loan_staff','sec_dep','eobi_pay','fineinc'];
 const defCOA=()=>({accounts:DEF_COA.map(a=>({...a})),start:'2026-12-01',org:'Qadir Medical Complex',addr:''});
 const DEN=[5000,1000,500,100,50,20,10,5,2,1];
 
@@ -1693,13 +1698,13 @@ function prCalc(ym){
     const dv=(k,v)=>r[k]!=null?+r[k]:r2(v);
     const adv=dv('adv',Math.max(0,bal.adv)),loan=dv('loan',Math.max(0,Math.min(+s.loanInst||0,bal.loan)));
     const sec=dv('sec',Math.max(0,Math.min(+s.secMonthly||0,s.secTarget?(+s.secTarget-bal.sec):Infinity)));
-    const fine=+r.fine||0,other=+r.other||0;
-    const gross=r2(earned+extraAmt+otAmt+bonus),ded=r2(adv+loan+sec+fine+other),net=r2(gross-ded);
-    rows.push({s,basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
+    const fine=+r.fine||0,other=+r.other||0,eobi=r.eobi!=null?+r.eobi:(p.posted?0:r2(+s.eobi||0));
+    const gross=r2(earned+extraAmt+otAmt+bonus),ded=r2(adv+loan+sec+fine+other+eobi),net=r2(gross-ded);
+    rows.push({s,eobi,tk:{loan:mb.given.loan,adv:mb.given.adv,sec:r2(mb.given.secIn-mb.given.secOut)},basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
       after:{adv:r2(bal.adv-adv),loan:r2(bal.loan-loan),sec:r2(bal.sec+sec)}});
   });
   const t=k=>r2(rows.reduce((x,r)=>x+(+r[k]||0),0));
-  const T={rows,p,dim};['basic','earned','extraAmt','otAmt','bonus','gross','adv','loan','sec','fine','other','ded','net','otHours','extraDays','paidDays'].forEach(k=>T[k]=t(k));
+  const T={rows,p,dim};['basic','earned','extraAmt','otAmt','bonus','gross','adv','loan','sec','fine','other','eobi','ded','net','otHours','extraDays','paidDays'].forEach(k=>T[k]=t(k));
   return T;
 }
 /* transactions: one per business event, each with balanced lines */
@@ -1712,7 +1717,7 @@ function txns(){
   }
   for(const j of Object.values(J)){const ls=(j.lines||[]).filter(l=>l.a&&(+l.dr||+l.cr)).map(l=>({a:l.a,dr:+l.dr||0,cr:+l.cr||0}));if(ls.length)T.push({d:j.date,type:'jv',ref:j.id,no:j.no,desc:j.narr||'',amt:r2(ls.reduce((t,l)=>t+l.dr,0)),lines:ls})}
   for(const v of Object.values(AV)){const a=+v.amount;if(!a)continue;const k=v.kind||'adv',via=v.via||'cash';const L={adv:[{a:'adv_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],loan:[{a:'loan_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],secin:[{a:via,dr:a,cr:0},{a:'sec_dep',dr:0,cr:a}],secref:[{a:'sec_dep',dr:a,cr:0},{a:via,dr:0,cr:a}]}[k];if(L)T.push({d:v.date,type:'adv',ref:v.id,desc:`${SK_L[k]} – ${staffName(v.staff)}${v.note?' · '+v.note:''}`,amt:a,lines:L})}
-  for(const[ym,p]of Object.entries(PR)){if(!p.posted)continue;const c=prCalc(ym);const exp=r2(c.gross-c.other);if(!exp)continue;const ls=[{a:'salexp',dr:exp,cr:0}];[['adv_staff',c.adv],['loan_staff',c.loan],['sec_dep',c.sec],['fineinc',c.fine],[p.via||'cash',c.net]].forEach(([a,v])=>{if(v)ls.push({a,dr:0,cr:v})});T.push({d:monthEnd(ym),type:'pay',ref:ym,no:'PAY-'+ym,desc:'Salaries '+ymName(ym),amt:exp,lines:ls})}
+  for(const[ym,p]of Object.entries(PR)){if(!p.posted)continue;const c=prCalc(ym);const exp=r2(c.gross-c.other);if(!exp)continue;const ls=[{a:'salexp',dr:exp,cr:0}];[['adv_staff',c.adv],['loan_staff',c.loan],['sec_dep',c.sec],['eobi_pay',c.eobi],['fineinc',c.fine],[p.via||'cash',c.net]].forEach(([a,v])=>{if(v)ls.push({a,dr:0,cr:v})});T.push({d:monthEnd(ym),type:'pay',ref:ym,no:'PAY-'+ym,desc:'Salaries '+ymName(ym),amt:exp,lines:ls})}
   for(const c of Object.values(CL)){const df=r2(+c.diff||0);if(c.post&&df)T.push({d:c.date,type:'close',ref:c.date,desc:df<0?'Cash short on day close':'Cash excess on day close',amt:Math.abs(df),lines:df<0?[{a:'cashdiff',dr:-df,cr:0},{a:'cash',dr:0,cr:-df}]:[{a:'cash',dr:df,cr:0},{a:'cashdiff',dr:0,cr:df}]})}
   T.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
   memo.T=T;return T;
@@ -1990,7 +1995,7 @@ function renderPayroll_(){
   const c=prCalc(prYm),posted=!!c.p.posted;
   $('prVia').disabled=!payOk()||!ready||posted;
   const unm=c.rows.filter(r=>r.unmarked).length;
-  $('prNote').innerHTML=posted?`<div class="note ok">Posted on ${shortDate(monthEnd(prYm))}: Dr Salaries &amp; Wages ${money(c.gross-c.other)}${c.adv?` · Cr Staff Advances ${money(c.adv)}`:''}${c.loan?` · Cr Staff Loans ${money(c.loan)}`:''}${c.sec?` · Cr Security Deposits ${money(c.sec)}`:''}${c.fine?` · Cr Staff Fines ${money(c.fine)}`:''} · Cr ${esc(acc(c.p.via||'cash').name)} ${money(c.net)}. Badlaav ke liye pehle Unpost karein.</div>`:
+  $('prNote').innerHTML=posted?`<div class="note ok">Posted on ${shortDate(monthEnd(prYm))}: Dr Salaries &amp; Wages ${money(c.gross-c.other)}${c.adv?` · Cr Staff Advances ${money(c.adv)}`:''}${c.loan?` · Cr Staff Loans ${money(c.loan)}`:''}${c.sec?` · Cr Security Deposits ${money(c.sec)}`:''}${c.eobi?` · Cr EOBI Payable ${money(c.eobi)}`:''}${c.fine?` · Cr Staff Fines ${money(c.fine)}`:''} · Cr ${esc(acc(c.p.via||'cash').name)} ${money(c.net)}. Badlaav ke liye pehle Unpost karein.</div>`:
     (unm?`<div class="note">${unm} employee${unm>1?'s':''} ki haazri mukammal nahi — <button data-pt="att" style="min-height:32px">Attendance</button> mein khali din mark karein.</div>`:'')+(Object.keys(ST).length?'':'<div class="note info">Pehle "Employees" tab mein staff add karein.</div>');
   if(prTab==='sheet')renderPrSheet(c);if(prTab==='att')renderAtt(c);if(prTab==='emp')renderEmp();if(prTab==='loan')renderLoans();if(prTab==='stmt')renderStmt();
 }
@@ -1998,8 +2003,12 @@ function renderPrSheet(c){
   const posted=!!c.p.posted,ed=payOk()&&ready&&!posted;
   const inpP=r=>`<input data-pr="${esc(r.s.id)}" data-f="paidDays" inputmode="decimal" value="${r.paidManual?esc(r.paidDays):''}" placeholder="manual"${ed?'':' disabled'} aria-label="Paid days manual ${esc(r.s.name)}">`;
   const inp=(r,f,v)=>`<input data-pr="${esc(r.s.id)}" data-f="${f}" inputmode="decimal" value="${v?esc(v):''}"${ed?'':' disabled'} aria-label="${f} ${esc(r.s.name)}">`;
-  $('prT').tBodies[0].innerHTML=c.rows.map(r=>`<tr><td class="l nm"><b>${esc(r.s.name)}</b><span class="pdays">${esc(r.s.des||'')}${r.s.code?' · '+esc(r.s.code):''}</span></td><td>${money(r.basic)}</td><td>${r.legacy?money(r.paidDays):`${r.paidDays}/${r.dim}`}<span class="pdays">${r.legacy?'(purana hisaab)':`P${r.cnt.P} A${r.cnt.A} L${r.cnt.L} H${r.cnt.H} O${r.cnt.O}${r.unmarked?` · <span class="neg">${r.unmarked} khali</span>`:''}`}</span>${inpP(r)}${r.paidManual?'<span class="pdays">manual days</span>':''}</td><td>${money(r.earned)}</td><td>${inp(r,'extraDays',r.extraDays)}<span class="pdays">${r.extraAmt?money(r.extraAmt):'@ '+money(r.perDay)+'/din'}${!r.legacy&&r.cnt.X&&!r.extraManual?' · haazri se':''}</span></td><td>${inp(r,'otHours',r.otHours)}<span class="pdays">@ ${money(r.otRate)}</span></td><td>${r.otAmt?money(r.otAmt):''}</td><td>${inp(r,'bonus',r.bonus)}</td><td><b>${money(r.gross)}</b></td><td>${inp(r,'loan',r.loan)}<span class="pdays">${balTip(r.mb.open.loan,r.mb.given.loan)} → ${money(r.after.loan)}</span></td><td>${inp(r,'adv',r.adv)}<span class="pdays">${balTip(r.mb.open.adv,r.mb.given.adv)} → ${money(r.after.adv)}</span></td><td>${inp(r,'sec',r.sec)}<span class="pdays">${balTip(r.mb.open.sec,r.mb.given.secIn-r.mb.given.secOut)} → ${money(r.after.sec)}</span></td><td>${inp(r,'fine',r.fine)}</td><td>${inp(r,'other',r.other)}</td><td><b class="${r.net<0?'neg':''}">${money(r.net)}</b></td></tr>`).join('')||'<tr><td colspan="15" class="empty">Is mahine koi active employee nahi.</td></tr>';
-  $('prT').tFoot.innerHTML=`<tr><td>Total (${c.rows.length})</td><td>${money(c.basic)}</td><td></td><td>${money(c.earned)}</td><td>${money(c.extraAmt)}</td><td>${c.otHours||''}</td><td>${money(c.otAmt)}</td><td>${money(c.bonus)}</td><td>${money(c.gross)}</td><td>${money(c.loan)}</td><td>${money(c.adv)}</td><td>${money(c.sec)}</td><td>${money(c.fine)}</td><td>${money(c.other)}</td><td>${money(c.net)}</td></tr>`;
+  const q=($('prQ')?.value||'').trim().toLowerCase();
+  const shown=q?c.rows.filter(r=>[r.s.name,r.s.code,r.s.des,r.s.dept].join(' ').toLowerCase().includes(q)):c.rows;
+  const mt=v=>v?money(v):'',bl=v=>v>0?money(v):'';
+  $('prSum').innerHTML=[['Employees',c.rows.length],['Gross',money(c.gross)],['EOBI',money(c.eobi)],['Loan deducted',money(c.loan)],['Advance deducted',money(c.adv)],['Security deducted',money(c.sec)],['Total deductions',money(c.ded)],['Net payable',money(c.net),'net']].map(([l,v,k])=>`<div${k?` class="${k}"`:''}><b>${v}</b><span>${l}</span></div>`).join('');
+  $('prT').tBodies[0].innerHTML=shown.map(r=>`<tr><td class="l nm"><b>${esc(r.s.name)}</b><span class="pdays">${esc(r.s.des||'')}${r.s.code?' · '+esc(r.s.code):''}</span></td><td>${money(r.basic)}</td><td>${r.legacy?money(r.paidDays):`${r.paidDays}/${r.dim}`}<span class="pdays">${r.legacy?'(purana hisaab)':`P${r.cnt.P} A${r.cnt.A} L${r.cnt.L} H${r.cnt.H} O${r.cnt.O}${r.unmarked?` · <span class="neg">${r.unmarked} khali</span>`:''}`}</span>${inpP(r)}${r.paidManual?'<span class="pdays">manual days</span>':''}</td><td>${money(r.earned)}</td><td>${inp(r,'extraDays',r.extraDays)}<span class="pdays">${r.extraAmt?money(r.extraAmt):'@ '+money(r.perDay)+'/din'}${!r.legacy&&r.cnt.X&&!r.extraManual?' · haazri se':''}</span></td><td>${inp(r,'otHours',r.otHours)}<span class="pdays">@ ${money(r.otRate)}</span></td><td>${r.otAmt?money(r.otAmt):''}</td><td>${inp(r,'bonus',r.bonus)}</td><td><b>${money(r.gross)}</b></td><td class="sep">${inp(r,'eobi',r.eobi)}</td><td class="sep tk">${mt(r.tk.loan)}</td><td>${inp(r,'loan',r.loan)}</td><td class="bal">${bl(r.after.loan)}</td><td class="sep tk">${mt(r.tk.adv)}</td><td>${inp(r,'adv',r.adv)}</td><td class="bal">${bl(r.after.adv)}</td><td class="sep tk">${mt(r.tk.sec)}</td><td>${inp(r,'sec',r.sec)}</td><td class="bal">${bl(r.after.sec)}</td><td class="sep">${inp(r,'fine',r.fine)}</td><td>${inp(r,'other',r.other)}</td><td>${r.ded?money(r.ded):''}</td><td><b class="${r.net<0?'neg':''}">${money(r.net)}</b></td></tr>`).join('')||`<tr><td colspan="23" class="empty">${q?'Is naam ka koi employee nahi.':'Is mahine koi active employee nahi.'}</td></tr>`;
+  $('prT').tFoot.innerHTML=`<tr><td>Total (${c.rows.length})</td><td>${money(c.basic)}</td><td></td><td>${money(c.earned)}</td><td>${money(c.extraAmt)}</td><td>${c.otHours||''}</td><td>${money(c.otAmt)}</td><td>${money(c.bonus)}</td><td>${money(c.gross)}</td><td>${money(c.eobi)}</td><td>${money(c.rows.reduce((t,r)=>t+r.tk.loan,0))}</td><td>${money(c.loan)}</td><td>${money(c.rows.reduce((t,r)=>t+r.after.loan,0))}</td><td>${money(c.rows.reduce((t,r)=>t+r.tk.adv,0))}</td><td>${money(c.adv)}</td><td>${money(c.rows.reduce((t,r)=>t+r.after.adv,0))}</td><td>${money(c.rows.reduce((t,r)=>t+r.tk.sec,0))}</td><td>${money(c.sec)}</td><td>${money(c.rows.reduce((t,r)=>t+r.after.sec,0))}</td><td>${money(c.fine)}</td><td>${money(c.other)}</td><td>${money(c.ded)}</td><td>${money(c.net)}</td></tr>`;
   $('prPost').textContent=posted?'Unpost (edit)':'Post payroll';$('prPost').disabled=!payOk()||!ready||isLocked(monthEnd(prYm));
 }
 const balTip=(o,g)=>`pichla ${money(o)}${g?(g>0?' + ':' − ')+money(Math.abs(g)):''}`;
@@ -2025,7 +2034,7 @@ function renderEmp(){
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empst="${esc(s.id)}">Statement</button>${payOk()?` <button data-empdel="${esc(s.id)}" class="danger">Delete</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
   $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
 }
-const EMP_NUM=['salary','otRate','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
+const EMP_NUM=['salary','otRate','eobi','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
   empEdit=id||null;const s=id?ST[id]:{status:'active',join:todayISO()};const f=$('empF');if(!f.dataset.gt){f.dataset.gt=1;f.elements.gender.addEventListener('change',empSyncTitle)}
   $('empTitle').textContent=id?'Edit · '+s.name:'Naya employee';$('empMsg').textContent='';{const b=$('empDel');b.hidden=!(id&&payOk());delete b.dataset.c;b.textContent='Delete employee'}
@@ -2091,7 +2100,7 @@ function stmtRows(sid){
   const s=ST[sid];if(!s)return{rows:[],s};const ev=[];
   if(s.openAdv||s.openLoan||s.openSec)ev.push({d:s.join||'',k:'open',t:'Shuru ka balance',adv:+s.openAdv||0,loan:+s.openLoan||0,sec:+s.openSec||0});
   Object.values(AV).filter(v=>v.staff===sid).forEach(v=>{const a=+v.amount||0,k=v.kind||'adv';ev.push({d:v.date,k,t:SK_L[k]+(v.note?' · '+v.note:''),adv:k==='adv'?a:0,loan:k==='loan'?a:0,sec:k==='secin'?a:k==='secref'?-a:0})});
-  Object.keys(PR).filter(ym=>PR[ym].posted&&PR[ym].rows?.[sid]).forEach(ym=>{const r=prCalc(ym).rows.find(x=>x.s.id===sid);if(!r)return;const parts=[r.loan&&`loan ${money(r.loan)}`,r.adv&&`advance ${money(r.adv)}`,r.sec&&`security ${money(r.sec)}`,r.fine&&`fine ${money(r.fine)}`,r.other&&`other ${money(r.other)}`].filter(Boolean);ev.push({d:monthEnd(ym),k:'pay',t:`Salary ${ymName(ym)} · ${r.paidDays}${r.legacy?'':'/'+r.dim} din${r.otAmt?` · OT ${money(r.otAmt)}`:''}${parts.length?' · katauti: '+parts.join(', '):''}`,gross:r.gross,net:r.net,adv:-r.adv,loan:-r.loan,sec:r.sec})});
+  Object.keys(PR).filter(ym=>PR[ym].posted&&PR[ym].rows?.[sid]).forEach(ym=>{const r=prCalc(ym).rows.find(x=>x.s.id===sid);if(!r)return;const parts=[r.loan&&`loan ${money(r.loan)}`,r.adv&&`advance ${money(r.adv)}`,r.sec&&`security ${money(r.sec)}`,r.eobi&&`EOBI ${money(r.eobi)}`,r.fine&&`fine ${money(r.fine)}`,r.other&&`other ${money(r.other)}`].filter(Boolean);ev.push({d:monthEnd(ym),k:'pay',t:`Salary ${ymName(ym)} · ${r.paidDays}${r.legacy?'':'/'+r.dim} din${r.otAmt?` · OT ${money(r.otAmt)}`:''}${parts.length?' · katauti: '+parts.join(', '):''}`,gross:r.gross,net:r.net,adv:-r.adv,loan:-r.loan,sec:r.sec})});
   ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let A=0,L=0,S=0;
   return{s,rows:ev.map(e=>{A=r2(A+(e.adv||0));L=r2(L+(e.loan||0));S=r2(S+(e.sec||0));return{...e,A,L,S}})};
 }
@@ -2438,33 +2447,57 @@ function pdfJv(id){
   doc.setFontSize(10);doc.text('Narration: '+(j.narr||'-'),40,yy,{maxWidth:W-80});yy+=28;doc.text(`Amount in words: Rupees ${words(amt)} only`,40,yy,{maxWidth:W-80});
   signs(doc,W,yy);savePdf(doc,`${j.no||'Journal voucher'}.pdf`);
 }
+function slipBox(doc,W,r,y0,via){
+  const s=r.s,L=26,Wd=W-2*L,a=r.after,m=r.mb,G=6;
+  const P={styles:{fontSize:8.5,cellPadding:3,lineWidth:.3},margin:{left:L,right:L,top:20,bottom:30},tableWidth:Wd};
+  doc.setFillColor(...GREEN);doc.rect(L,y0,Wd,3,'F');
+  let lx=L;if(BRAND.logo&&BRAND.w&&BRAND.h){try{const lh=22,lw=Math.min(60,lh*BRAND.w/BRAND.h);doc.addImage(BRAND.logo,BRAND.logo.startsWith('data:image/jpeg')?'JPEG':'PNG',L,y0+7,lw,lh);lx=L+lw+8}catch(e){}}
+  doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(C.org||'Qadir Medical Complex',lx,y0+20);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(90);if(C.addr)doc.text(C.addr,lx,y0+30);
+  doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SALARY SLIP',W-L,y0+19,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text(ymName(prYm),W-L,y0+30,{align:'right'});
+  doc.setDrawColor(190);doc.line(L,y0+35,W-L,y0+35);
+  let yy=tbl(doc,y0+39,['Name','Code','Designation','Department','CNIC','Joined'],[[s.name,s.code||'-',s.des||'-',s.dept||'-',s.cnic||'-',s.join?shortDate(s.join):'-']],{...P,theme:'plain',headStyles:{fontStyle:'bold',fillColor:[238,243,240],textColor:60},alternateRowStyles:{fillColor:255}})-G-8;
+  if(!r.legacy)yy=tbl(doc,yy,['Present','Absent','Paid leave','Half day','Off','Extra day','Paid days'],[[r.cnt.P,r.cnt.A,r.cnt.L,r.cnt.H,r.cnt.O,r.cnt.X,`${r.paidDays} / ${r.dim}`]],{...P,styles:{...P.styles,halign:'center'},columnStyles:{}})-G-8;
+  const Z=v=>v?pm(v):'-';
+  const E=[['Basic salary (monthly)',pm(r.basic)],[`Earned (${r.paidDays}${r.legacy?'':' / '+r.dim} days)`,pm(r.earned)],[`Extra days (${r.extraDays})`,Z(r.extraAmt)],[`Overtime (${r.otHours} hrs x ${pm(r.otRate)})`,Z(r.otAmt)],['Bonus / allowance',Z(r.bonus)],['',''],[{content:'Gross salary',styles:{fontStyle:'bold'}},{content:pm(r.gross),styles:{fontStyle:'bold'}}]];
+  const D=[['EOBI',Z(r.eobi)],['Loan installment',Z(r.loan)],['Advance recovery',Z(r.adv)],['Security deduction',Z(r.sec)],['Fine',Z(r.fine)],['Other',Z(r.other)],[{content:'Total deductions',styles:{fontStyle:'bold'}},{content:pm(r.ded),styles:{fontStyle:'bold'}}]];
+  yy=tbl(doc,yy,['Earnings','Rs','Deductions','Rs'],E.map((e,i)=>[...e,...D[i]]),{...P,columnStyles:{1:{halign:'right'},3:{halign:'right'},2:{cellWidth:150}}})-G-8;
+  const bold=v=>({content:pm(v),styles:{fontStyle:'bold'}});
+  yy=tbl(doc,yy,['Account','Opening','Taken this month','Deducted this month','Balance'],[['Loan',pm(m.open.loan),Z(r.tk.loan),Z(r.loan),bold(a.loan)],['Advance',pm(m.open.adv),Z(r.tk.adv),Z(r.adv),bold(a.adv)],['Security held',pm(m.open.sec),Z(r.tk.sec)+(r.tk.sec?' (deposit)':''),Z(r.sec),bold(a.sec)]],{...P,columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}})-G-6;
+  doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.setTextColor(0);doc.text(`Net pay: Rs ${pm(r.net)}`,L,yy+10);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(`Rupees ${words(r.net)} only · Paid via ${via}`,L,yy+23);
+  const sy=Math.max(yy+38,y0+358);doc.setDrawColor(120);doc.setFontSize(7.5);doc.setTextColor(60);
+  const w3=Wd/3;['Employee signature','Accountant','Approved by'].forEach((l,i)=>{const x=L+i*w3;doc.line(x+6,sy,x+w3-18,sy);doc.text(l,x+6,sy+9)});doc.setTextColor(0);
+}
 function pdfSalary(slips){
   if(!pdfReady())return;const c=prCalc(prYm);if(!c.rows.length){$('prMsg').textContent='Pehle staff add karein.';return}
   const via=acc(c.p.via||'cash').name;
   if(!slips){
     const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4',orientation:'landscape'});const W=doc.internal.pageSize.getWidth();
-    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(C.org||'Qadir Medical Complex',40,40);doc.setFontSize(12);doc.text(`Salary Sheet – ${ymName(prYm)}${c.p.posted?'':' (DRAFT)'}`,W-40,40,{align:'right'});
-    const R=x=>x?pm(x):'';
-    const yy=tbl(doc,58,['#','Name','Designation','Basic','Paid days','Earned','Extra','OT','Bonus','Gross','Loan','Advance','Security','Fine','Other','Net pay','Signature'],[...c.rows.map((r,i)=>[i+1,r.s.name,r.s.des||'',pm(r.basic),r.legacy?r.paidDays:`${r.paidDays}/${r.dim}`,pm(r.earned),R(r.extraAmt),R(r.otAmt),R(r.bonus),pm(r.gross),R(r.loan),R(r.adv),R(r.sec),R(r.fine),R(r.other),pm(r.net),'']),[{content:'Total',colSpan:3,styles:{fontStyle:'bold'}},pm(c.basic),'',pm(c.earned),R(c.extraAmt),R(c.otAmt),R(c.bonus),pm(c.gross),R(c.loan),R(c.adv),R(c.sec),R(c.fine),R(c.other),{content:pm(c.net),styles:{fontStyle:'bold'}},'']],{styles:{fontSize:7,cellPadding:3,minCellHeight:20},columnStyles:Object.fromEntries([3,5,6,7,8,9,10,11,12,13,14,15].map(i=>[i,{halign:'right'}]).concat([[16,{cellWidth:64}]]))});
-    doc.setFontSize(9);doc.text(`Paid via: ${via} · Net payable Rupees ${words(c.net)} only`,40,yy);
-    signs(doc,W,yy,['Prepared by','Checked by','Approved by']);savePdf(doc,`QMC Salary Sheet ${prYm}.pdf`);return;
+    doc._t='Salary Sheet';doc._org=C.org||'Qadir Medical Complex';
+    if(!doc._w){doc._w=1;const _t=doc.text.bind(doc),_s=doc.splitTextToSize.bind(doc);doc.text=(t,...a)=>_t(trAny(t),...a);doc.splitTextToSize=(t,...a)=>_s(trAny(t),...a)}
+    doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(C.org||'Qadir Medical Complex',28,32);doc.setFontSize(11);doc.text(`Salary Sheet – ${ymName(prYm)}${c.p.posted?'':' (DRAFT)'}`,W-28,32,{align:'right'});
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(90);doc.text(`${c.rows.length} employees · Gross Rs ${pm(c.gross)} · Deductions Rs ${pm(c.ded)} · Net Rs ${pm(c.net)}`,28,45);doc.setTextColor(0);
+    const R=x=>x?pm(x):'',al=r=>r.extraAmt+r.otAmt+r.bonus;
+    const yy=tbl(doc,54,['#','Name','Designation','Basic','Days','Earned','OT / extra / bonus','Gross','EOBI','Loan','Advance','Security','Fine / other','Total ded.','Net pay','Signature'],[...c.rows.map((r,i)=>[i+1,r.s.name,r.s.des||'',pm(r.basic),r.legacy?r.paidDays:`${r.paidDays}/${r.dim}`,pm(r.earned),R(al(r)),pm(r.gross),R(r.eobi),R(r.loan),R(r.adv),R(r.sec),R(r.fine+r.other),R(r.ded),{content:pm(r.net),styles:{fontStyle:'bold'}},'']),[{content:'Total',colSpan:3,styles:{fontStyle:'bold'}},pm(c.basic),'',pm(c.earned),R(c.extraAmt+c.otAmt+c.bonus),pm(c.gross),R(c.eobi),R(c.loan),R(c.adv),R(c.sec),R(c.fine+c.other),R(c.ded),{content:pm(c.net),styles:{fontStyle:'bold'}},'']],{styles:{fontSize:7,cellPadding:2.5,minCellHeight:18},margin:{left:28,right:28,top:40,bottom:40},columnStyles:{0:{cellWidth:18},1:{cellWidth:92},2:{cellWidth:70},15:{cellWidth:62}},kinds:[...c.rows.map(()=>''),'tot']});
+    doc.setFontSize(8.5);doc.text(`Paid via: ${via} · Net payable Rupees ${words(c.net)} only`,28,yy);
+    const bal=c.rows.filter(r=>r.mb.open.loan||r.tk.loan||r.loan||r.after.loan||r.mb.open.adv||r.tk.adv||r.adv||r.after.adv||r.mb.open.sec||r.tk.sec||r.sec||r.after.sec);
+    if(bal.length){
+      const{doc:d2}=pdfDoc('Loan / Advance / Security',ymName(prYm),{doc,landscape:true});
+      const T=(f)=>R(bal.reduce((t,r)=>t+f(r),0));
+      tbl(d2,86,['#','Employee','Loan opening','Loan taken','Loan deducted','Loan balance','Adv. opening','Adv. taken','Adv. deducted','Adv. balance','Sec. held','Sec. deposit','Sec. deducted','Sec. balance'],[...bal.map((r,i)=>[i+1,r.s.name,R(r.mb.open.loan),R(r.tk.loan),R(r.loan),R(r.after.loan),R(r.mb.open.adv),R(r.tk.adv),R(r.adv),R(r.after.adv),R(r.mb.open.sec),R(r.tk.sec),R(r.sec),R(r.after.sec)]),[{content:'Total',colSpan:2},T(r=>r.mb.open.loan),T(r=>r.tk.loan),T(r=>r.loan),T(r=>r.after.loan),T(r=>r.mb.open.adv),T(r=>r.tk.adv),T(r=>r.adv),T(r=>r.after.adv),T(r=>r.mb.open.sec),T(r=>r.tk.sec),T(r=>r.sec),T(r=>r.after.sec)]],{styles:{fontSize:7.5,cellPadding:3},kinds:[...bal.map(()=>''),'tot'],margin:{left:28,right:28,top:40,bottom:40},columnStyles:{0:{cellWidth:20},1:{cellWidth:110}}});
+    }
+    signs(doc,W,doc.lastAutoTable?.finalY||yy,['Prepared by','Checked by','Approved by']);savePdf(doc,`QMC Salary Sheet ${prYm}.pdf`);return;
   }
-  let first=true,doc,W;
-  for(const r of c.rows){
-    if(first){const o=pdfDoc('SALARY SLIP',ymName(prYm));doc=o.doc;W=o.W;first=false}else{doc.addPage();doc.setFillColor(...GREEN);doc.rect(0,0,W,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(C.org||'Qadir Medical Complex',40,44);doc.setFontSize(14);doc.text('SALARY SLIP',W-40,44,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(ymName(prYm),W-40,60,{align:'right'});doc.setDrawColor(200);doc.line(40,70,W-40,70)}
-    const s=r.s;
-    let yy=tbl(doc,82,['Employee','',''],[[`Name: ${s.name}`,`Code: ${s.code||'-'}`,`Designation: ${s.des||'-'}`],[`Department: ${s.dept||'-'}`,`CNIC: ${s.cnic||'-'}`,`Joined: ${s.join?shortDate(s.join):'-'}`]],{theme:'plain',styles:{fontSize:9,cellPadding:3},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'}});
-    if(!r.legacy)yy=tbl(doc,yy-6,['Present','Absent','Paid leave','Half day','Off','Extra day','Paid days'],[[r.cnt.P,r.cnt.A,r.cnt.L,r.cnt.H,r.cnt.O,r.cnt.X,`${r.paidDays} / ${r.dim}`]],{styles:{fontSize:9,halign:'center'}});
-    const E=[[`Basic earned (${r.paidDays} din)`,pm(r.earned)],[`Extra days (${r.extraDays})`,r.extraAmt?pm(r.extraAmt):'-'],[`Overtime (${r.otHours} hrs x ${pm(r.otRate)})`,r.otAmt?pm(r.otAmt):'-'],['Bonus / allowance',r.bonus?pm(r.bonus):'-']];
-    const D=[['Loan installment',r.loan?pm(r.loan):'-'],['Advance recovery',r.adv?pm(r.adv):'-'],['Security deposit',r.sec?pm(r.sec):'-'],['Fine',r.fine?pm(r.fine):'-'],['Other',r.other?pm(r.other):'-']];
-    const body=[];for(let i=0;i<Math.max(E.length,D.length);i++)body.push([...(E[i]||['','']),...(D[i]||['',''])]);
-    body.push([{content:'Gross',styles:{fontStyle:'bold'}},{content:pm(r.gross),styles:{fontStyle:'bold'}},{content:'Total deductions',styles:{fontStyle:'bold'}},{content:pm(r.ded),styles:{fontStyle:'bold'}}]);
-    yy=tbl(doc,yy-4,['Earnings','Rs','Deductions','Rs'],body,{columnStyles:{1:{halign:'right'},3:{halign:'right'}}});
-    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(`Net pay: Rs ${pm(r.net)}`,40,yy+2);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(`Rupees ${words(r.net)} only · Paid via ${via}`,40,yy+18);
-    const a=r.after,m=r.mb;
-    yy=tbl(doc,yy+30,['Balance','Advance','Loan','Security held'],[['Pichla (last month)',pm(m.open.adv),pm(m.open.loan),pm(m.open.sec)],['+ Is mahine diya / jama',pm(m.given.adv),pm(m.given.loan),pm(m.given.secIn-m.given.secOut)],['- / + Is salary mein',pm(-r.adv),pm(-r.loan),pm(r.sec)],[{content:'Naya baqi',styles:{fontStyle:'bold'}},{content:pm(a.adv),styles:{fontStyle:'bold'}},{content:pm(a.loan),styles:{fontStyle:'bold'}},{content:pm(a.sec),styles:{fontStyle:'bold'}}]],{styles:{fontSize:9},columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}},tableWidth:380});
-    signs(doc,W,yy,['Employee signature','Accountant','Approved by']);
-  }
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  doc._t='Salary Slips';doc._org=C.org||'Qadir Medical Complex';
+  if(!doc._w){doc._w=1;const _t=doc.text.bind(doc),_s=doc.splitTextToSize.bind(doc);doc.text=(t,...a)=>_t(trAny(t),...a);doc.splitTextToSize=(t,...a)=>_s(trAny(t),...a)}
+  c.rows.forEach((r,i)=>{
+    const slot=i%2;if(i&&!slot)doc.addPage();
+    slipBox(doc,W,r,slot?H/2+4:14,via);
+    if(!slot){doc.setDrawColor(150);doc.setLineDashPattern([4,3],0);doc.line(14,H/2,W-14,H/2);doc.setLineDashPattern([],0)}
+  });
   savePdf(doc,`QMC Salary Slips ${prYm}.pdf`);
 }
 function pdfStmt(){
@@ -2550,8 +2583,8 @@ function accountsBook(){
   X.utils.book_append_sheet(wb,tableSheet('General Ledger',`${org} · ${per} · balance: + Dr / − Cr`,['Date','Particulars','Debit','Credit','Balance'],lr,[13,52,14,14,16]),'Ledgers');
   const fy=P.to.slice(0,4),fr=faRows(fy);
   X.utils.book_append_sheet(wb,tableSheet('Fixed Assets',`${org} · ${fy}`,['Asset','Cost','Rate %','Depreciation for year'],[...fr.map(x=>[x.a.name,x.cost,x.rate,x.dep]),{kind:'tot',cells:['Total',fr.reduce((t,x)=>t+x.cost,0),'',fr.reduce((t,x)=>t+x.dep,0)]}],[34,16,10,20]),'Fixed Assets');
-  const pr=Object.keys(PR).filter(ym=>ym>=P.from.slice(0,7)&&ym<=P.to.slice(0,7)).sort().flatMap(ym=>{const c=prCalc(ym);return[{kind:'grp',cells:[ymName(ym)+(PR[ym].posted?'':' (draft)'),...Array(14).fill('')]},...c.rows.map(r=>[r.s.name,r.s.des||'',r.paidDays,r.earned,r.extraAmt,r.otAmt,r.bonus,r.gross,r.loan,r.adv,r.sec,r.fine,r.other,r.net,r.after.sec]),{kind:'tot',cells:['Total','',c.paidDays,c.earned,c.extraAmt,c.otAmt,c.bonus,c.gross,c.loan,c.adv,c.sec,c.fine,c.other,c.net,'']}]});
-  X.utils.book_append_sheet(wb,tableSheet('Payroll',`${org} · ${per}`,['Name','Designation','Paid days','Earned','Extra days','Overtime','Bonus','Gross','Loan','Advance','Security','Fine','Other','Net pay','Security held'],pr,[24,16,10,12,10,10,10,12,10,10,10,9,9,12,12]),'Payroll');
+  const pr=Object.keys(PR).filter(ym=>ym>=P.from.slice(0,7)&&ym<=P.to.slice(0,7)).sort().flatMap(ym=>{const c=prCalc(ym);return[{kind:'grp',cells:[ymName(ym)+(PR[ym].posted?'':' (draft)'),...Array(15).fill('')]},...c.rows.map(r=>[r.s.name,r.s.des||'',r.paidDays,r.earned,r.extraAmt,r.otAmt,r.bonus,r.gross,r.loan,r.adv,r.sec,r.fine,r.other,r.eobi,r.net,r.after.sec]),{kind:'tot',cells:['Total','',c.paidDays,c.earned,c.extraAmt,c.otAmt,c.bonus,c.gross,c.loan,c.adv,c.sec,c.fine,c.other,c.eobi,c.net,'']}]});
+  X.utils.book_append_sheet(wb,tableSheet('Payroll',`${org} · ${per}`,['Name','Designation','Paid days','Earned','Extra days','Overtime','Bonus','Gross','Loan','Advance','Security','Fine','Other','EOBI','Net pay','Security held'],pr,[24,16,10,12,10,10,10,12,10,10,10,9,9,9,12,12]),'Payroll');
   const reg=Object.keys(PR).filter(ym=>ym>=P.from.slice(0,7)&&ym<=P.to.slice(0,7)).sort().flatMap(ym=>{const rs=prCalc(ym).rows;return[{kind:'grp',cells:[ymName(ym)+(PR[ym].posted?'':' (draft)'),...Array(12).fill('')]},...rs.map(r=>{const m=r.mb;return[r.s.name,m.open.adv,m.given.adv,r.adv,r.after.adv,m.open.loan,m.given.loan,r.loan,r.after.loan,m.open.sec,m.given.secIn-m.given.secOut,r.sec,r.after.sec]})]});
   X.utils.book_append_sheet(wb,tableSheet('Monthly Balance Register',`${org} · ${per} · pichla + diya − katauti = naya`,['Employee','Adv pichla','Adv diya','Adv katauti','Adv naya','Loan pichla','Loan diya','Loan katauti','Loan naya','Sec pichla','Sec jama/wapas','Sec salary se','Sec naya'],reg,[22,11,11,11,11,11,11,11,11,11,13,12,11]),'Balance Register');
   const sb=Object.values(ST).map(s=>{const b=staffBal(s.id);return[s.code||'',s.name,s.des||'',s.dept||'',s.status==='left'?'Left':'Active',+s.salary||0,b.adv,b.loan,b.sec]});
@@ -3341,9 +3374,9 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
     if(unm.length&&!$('prPost').dataset.c){$('prPost').dataset.c=1;$('prPost').textContent='Phir bhi post karein';setTimeout(()=>{delete $('prPost').dataset.c;renderPayroll()},5000);return msg(`${unm.map(r=>r.s.name).join(', ')}: haazri mein khali din hain (un ki tankhwah nahi banegi). Yaqeen hai to dobara dabayein.`)}
   }
   delete $('prPost').dataset.c;
-  const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,...(r.paidManual?{paidDays:r.paidDays}:{}),extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,fine:r.fine,other:r.other,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
+  const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,...(r.paidManual?{paidDays:r.paidDays}:{}),extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,fine:r.fine,other:r.other,eobi:r.eobi,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
   PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
-$('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
+$('prQ').addEventListener('input',()=>{if(prTab==='sheet')renderPayroll()});$('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
 $('stSel').addEventListener('change',renderStmt);
 $('empShowLeft').addEventListener('change',renderEmp);
 
@@ -3606,7 +3639,7 @@ function renderHr(){
 }
 
 /* ---- employees: Excel download / bulk upload ---- */
-const EMP_XL=[['id','ID (do not edit)'],['code','Code'],['name','Name *'],['gender','Gender (Male/Female)'],['title','Title (Mr./Miss/Mrs./Ms.)'],['father','Father / husband name'],['cnic','CNIC'],['phone','Phone'],['des','Designation'],['dept','Department'],['join','Joining date (YYYY-MM-DD)'],['addr','Address'],['salary','Basic salary *'],['otRate','OT rate / hour'],['loanInst','Loan installment / month'],['secMonthly','Security deduction / month'],['secTarget','Security target'],['bank','Bank / account'],['openAdv','Opening advance'],['openLoan','Opening loan'],['openSec','Opening security'],['status','Status (active / left)'],['left','Left date (YYYY-MM-DD)'],['notes','Notes']];
+const EMP_XL=[['id','ID (do not edit)'],['code','Code'],['name','Name *'],['gender','Gender (Male/Female)'],['title','Title (Mr./Miss/Mrs./Ms.)'],['father','Father / husband name'],['cnic','CNIC'],['phone','Phone'],['des','Designation'],['dept','Department'],['join','Joining date (YYYY-MM-DD)'],['addr','Address'],['salary','Basic salary *'],['otRate','OT rate / hour'],['eobi','EOBI deduction / month'],['loanInst','Loan installment / month'],['secMonthly','Security deduction / month'],['secTarget','Security target'],['bank','Bank / account'],['openAdv','Opening advance'],['openLoan','Opening loan'],['openSec','Opening security'],['status','Status (active / left)'],['left','Left date (YYYY-MM-DD)'],['notes','Notes']];
 const EMP_ALIAS={employeecode:'code',empcode:'code',fullname:'name',employeename:'name',fathername:'father',husbandname:'father',fatherhusbandname:'father',designation:'des',department:'dept',joiningdate:'join',joiningdateyyyymmdd:'join',dateofjoining:'join',address:'addr',basic:'salary',basicsalary:'salary',salary:'salary',otrate:'otRate',otratehour:'otRate',otrateperhour:'otRate',loaninstallmentmonth:'loanInst',loaninstallment:'loanInst',securitydeductionmonth:'secMonthly',securitymonthly:'secMonthly',securitytarget:'secTarget',bankaccount:'bank',openingadvance:'openAdv',openingloan:'openLoan',openingsecurity:'openSec',statusactiveleft:'status',leftdate:'left',leftdateyyyymmdd:'left',iddonotedit:'id',remarks:'notes'};
 const empNorm=h=>String(h??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const EMP_KEYMAP=(()=>{const m={...EMP_ALIAS};EMP_XL.forEach(([k,l])=>{m[empNorm(l)]=k;m[empNorm(k)]=k});return m})();
@@ -3809,7 +3842,7 @@ function dbTables(){
   T.staff={cols:['id','code','name','father_name','cnic','phone','address','designation','department','joining_date','left_date','status','basic_salary','ot_rate','loan_installment','security_monthly','security_target','opening_advance','opening_loan','opening_security','bank','notes','advance_due','loan_due','security_held'],rows:Object.values(ST).map(x=>{const b=staffBal(x.id);return[x.id,x.code||'',x.name,x.father||'',x.cnic||'',x.phone||'',x.addr||'',x.des||'',x.dept||'',x.join||'',x.left||'',x.status||'active',+x.salary||0,+x.otRate||0,+x.loanInst||0,+x.secMonthly||0,+x.secTarget||0,+x.openAdv||0,+x.openLoan||0,+x.openSec||0,x.bank||'',x.notes||'',b.adv,b.loan,b.sec]})};
   T.hr_letters={cols:['id','ref_no','type','date','employee_id','employee_name','issued_by'],rows:Object.values(HRD).map(r=>[r.id,r.no,hrTpl(r.type).n,r.date,r.staff||'',r.name||'',r.by||''])};
   T.staff_transactions={cols:['id','type','staff_id','staff_name','date','amount','via','note'],rows:Object.values(AV).map(v=>[v.id,SK_L[v.kind||'adv'],v.staff,staffName(v.staff),v.date,+v.amount||0,acc(v.via||'cash').name,v.note||''])};
-  T.payroll={cols:['month','staff_id','staff_name','basic','paid_days','earned','extra_days','extra_amount','ot_hours','ot_amount','bonus','gross','loan','advance','security','fine','other','net_pay','posted','paid_via'],rows:Object.keys(PR).sort().flatMap(ym=>{const c=prCalc(ym);return c.rows.map(r=>[ym,r.s.id,r.s.name,r.basic,r.paidDays,r.earned,r.extraDays,r.extraAmt,r.otHours,r.otAmt,r.bonus,r.gross,r.loan,r.adv,r.sec,r.fine,r.other,r.net,yes(PR[ym].posted),acc(PR[ym].via||'cash').name])})};
+  T.payroll={cols:['month','staff_id','staff_name','basic','paid_days','earned','extra_days','extra_amount','ot_hours','ot_amount','bonus','gross','loan','advance','security','fine','other','eobi','net_pay','posted','paid_via','loan_balance','advance_balance','security_balance'],rows:Object.keys(PR).sort().flatMap(ym=>{const c=prCalc(ym);return c.rows.map(r=>[ym,r.s.id,r.s.name,r.basic,r.paidDays,r.earned,r.extraDays,r.extraAmt,r.otHours,r.otAmt,r.bonus,r.gross,r.loan,r.adv,r.sec,r.fine,r.other,r.eobi,r.net,yes(PR[ym].posted),acc(PR[ym].via||'cash').name,r.after.loan,r.after.adv,r.after.sec])})};
   T.attendance={cols:['month','staff_id','staff_name','day','code','meaning'],rows:Object.keys(PR).sort().flatMap(ym=>Object.entries(PR[ym].att||{}).flatMap(([sid,a])=>[...a].map((ch,i)=>ch==='-'?null:[ym,sid,staffName(sid),i+1,ch,ATT_L[ch]||'']).filter(Boolean)))};
   T.previous_month_detail={cols:['month','head_id','amount'],rows:Object.entries(M).flatMap(([ym,m])=>Object.entries(m.prev||{}).map(([id,v])=>[ym,id,+v||0]))};
   T.ledger={cols:['date','source','voucher','account_code','account_name','description','debit','credit'],rows:postings().map(p=>[p.d,TYPE_L[p.src]||p.src,p.no||'',acc(p.a).code,acc(p.a).name,p.t||'',p.dr||0,p.cr||0])};
@@ -4348,6 +4381,36 @@ const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
+<style id="prSheetCss">
+.prtools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px}
+.prsum{display:flex;gap:8px;flex-wrap:wrap}
+.prsum div{border:1px solid var(--line,#dfe6e1);border-radius:10px;padding:6px 12px;background:var(--card);min-width:96px}
+.prsum b{display:block;font-size:15px}
+.prsum span{font-size:11.5px;color:var(--mute)}
+.prsum .net{background:color-mix(in srgb,var(--card) 86%,#16a34a)}
+#prQ{min-width:300px;max-width:100%}
+#prT{font-size:13px}
+#prT td,#prT th{padding:5px 6px}
+#prT td.nm{min-width:150px}
+.prscroll{max-height:72vh;overflow:auto}
+#prT{border-collapse:separate;border-spacing:0}
+#prT thead th{position:sticky;top:0;z-index:3;font-size:12px;white-space:nowrap;text-align:center;border-bottom:1px solid var(--line,#dfe6e1)}
+#prT thead tr.g2 th{top:34px;z-index:3}
+#prT thead th:first-child{z-index:5;left:0}
+#prT th.ge{background:color-mix(in srgb,var(--card) 86%,#16a34a)}
+#prT th.gd{background:color-mix(in srgb,var(--card) 86%,#dc2626)}
+#prT th.gl{background:color-mix(in srgb,var(--card) 86%,#2563eb)}
+#prT th.ga{background:color-mix(in srgb,var(--card) 86%,#d97706)}
+#prT th.gs{background:color-mix(in srgb,var(--card) 86%,#7c3aed)}
+#prT th.gn{background:color-mix(in srgb,var(--card) 80%,#16a34a)}
+#prT tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--card) 97%,#64748b)}
+#prT tbody tr:hover td{background:color-mix(in srgb,var(--card) 90%,#16a34a)}
+#prT td.bal{font-weight:600}
+#prT td.tk{color:var(--mute)}
+#prT td.sep,#prT th.sep{border-left:2px solid var(--line,#dfe6e1)}
+#prT tfoot td{font-weight:700;position:sticky;bottom:0;background:var(--card);z-index:2;border-top:2px solid var(--line,#dfe6e1)}
+#prT input{width:72px}
+</style>
 <style id="dangerBtn">button.danger{color:#b91c1c;border-color:#fecaca}button.danger:hover{background:#fee2e2}[data-theme=dark] button.danger{color:#fca5a5;border-color:#7f1d1d}[data-theme=dark] button.danger:hover{background:#450a0a}</style>
 <style id="gateX">
 #gate{background:radial-gradient(1000px 640px at 6% 0,#0e5560 0,transparent 60%),radial-gradient(800px 560px at 100% 100%,#3b2040 0,transparent 55%),#041b22}
