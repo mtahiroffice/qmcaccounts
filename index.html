@@ -793,6 +793,33 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
       </form>
     </div>
   </div>
+  <div class="modal" id="astDlg" hidden role="dialog" aria-modal="true" aria-labelledby="astTitle">
+    <div class="mbox" style="width:min(1080px,100%)">
+      <div class="mtop"><b id="astTitle">Hospital assets</b><button type="button" id="astX" aria-label="Close">✕</button></div>
+      <p id="astSum" class="hint" style="margin:6px 0"></p>
+      <div class="scroll"><table id="astT"><thead><tr><th>#</th><th class="l">Item / product</th><th class="l">Model</th><th class="l">Serial / tag</th><th class="l">Detail</th><th>Value</th><th>Issued</th><th class="l">Status</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div id="astRet" class="efrm astbox" hidden>
+        <h4 id="astRTitle">Return</h4>
+        <label>Return date<input type="date" id="astRDate"></label>
+        <label>Condition<select id="astRCond"><option value="good">Good — no recovery</option><option value="damaged">Damaged — recover some amount</option><option value="lost">Lost — recover its value</option></select></label>
+        <label>Recovery amount (Rs)<input id="astRRec" inputmode="decimal" placeholder="0"></label>
+        <label>Note<input id="astRNote" maxlength="120"></label>
+        <p class="hint full" style="margin:0">A recovery amount is deducted automatically in the final settlement.</p>
+        <div class="foot full"><button class="primary" type="button" id="astROk">Save return</button><button type="button" id="astRNo">Cancel</button></div>
+      </div>
+      <form class="efrm astbox" id="astF" autocomplete="off">
+        <h4>Issue a new asset</h4>
+        <label>Item / product *<input name="prod" maxlength="60" placeholder="Laptop, mobile, stethoscope, uniform, keys…"></label>
+        <label>Model<input name="model" maxlength="60"></label>
+        <label>Serial / IMEI / tag no.<input name="serial" maxlength="60"></label>
+        <label>Value (Rs)<input name="value" inputmode="decimal"></label>
+        <label>Issue date<input type="date" name="issued"></label>
+        <label>Detail<input name="detail" maxlength="160" placeholder="Colour, accessories, condition…"></label>
+        <div class="foot full"><button class="primary" type="submit">Add asset</button></div>
+      </form>
+      <p id="astMsg" class="hint" role="status"></p>
+    </div>
+  </div>
 </section>
 
 <!-- ============ DOCTORS ============ -->
@@ -1596,6 +1623,7 @@ if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 #prT tfoot td{font-weight:700;position:sticky;bottom:0;background:var(--card);z-index:2;border-top:2px solid var(--line,#dfe6e1)}
 #prT input{width:72px}
 </style>
+<style id="astCss">.astp{color:#b45309;font-weight:700}.astok{color:#047857;font-weight:700}.astbox{margin-top:12px;padding:12px;border:1px solid var(--line,#d9e0ea);border-radius:12px;background:var(--mist,#f5f8fb)}#astT td{vertical-align:top}#astT td:nth-child(8){min-width:170px}#astT td:nth-child(3),#astT td:nth-child(4){min-width:110px}#astT td:last-child{white-space:nowrap}</style>
 <style id="dangerBtn">button.danger{color:#b91c1c;border-color:#fecaca}button.danger:hover{background:#fee2e2}[data-theme=dark] button.danger{color:#fca5a5;border-color:#7f1d1d}[data-theme=dark] button.danger:hover{background:#450a0a}</style>
 <style id="gateX">
 #gate{background:radial-gradient(1000px 640px at 6% 0,#0e5560 0,transparent 60%),radial-gradient(800px 560px at 100% 100%,#3b2040 0,transparent 55%),#041b22}
