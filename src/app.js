@@ -486,7 +486,23 @@ function openEmp(id){
   empEdit=id||null;const s=id?ST[id]:{status:'active',join:todayISO()};const f=$('empF');if(!f.dataset.gt){f.dataset.gt=1;f.elements.gender.addEventListener('change',empSyncTitle)}
   $('empTitle').textContent=id?'Edit · '+s.name:'Naya employee';$('empMsg').textContent='';{const b=$('empDel');b.hidden=!(id&&payOk());delete b.dataset.c;b.textContent='Delete employee'}
   [...f.elements].forEach(el=>{if(!el.name)return;const v=s[el.name];el.value=v==null?'':(EMP_NUM.includes(el.name)&&v!==''?Number(v).toLocaleString('en-US'):v)});
-  empSyncTitle();if(s.title)f.elements.title.value=s.title;$('empDlg').hidden=false;f.elements.name.focus();
+  empSyncTitle();if(s.title)f.elements.title.value=s.title;empPick('des',EMP_DES,s.des||'');empPick('dept',EMP_DEPT,s.dept||'');if(!f.elements.code.value)f.elements.code.value=nextEmpCode();$('empDlg').hidden=false;f.elements.name.focus();
+}
+const EMP_DES=['Accountant','Cashier','Cleaner','Coordinator','Doctor','Driver','Lab Technician','Nurse','Pharmacist','Receptionist','Security Guard','Ward Boy','Ward Girl'];
+const EMP_DEPT=['Accounts','Admin','Emergency','HR','Housekeeping','IPD','Lab','OPD','OT','Pharmacy','Radiology','Reception','Ward'];
+function nextEmpCode(){
+  let best=null;
+  Object.values(ST).forEach(s=>{const m=/^(.*?)(\d+)$/.exec(String(s.code||'').trim());if(!m)return;const n=parseInt(m[2],10);if(!best||n>best.n)best={p:m[1],n,w:m[2].length}});
+  if(!best)return 'QMC-001';
+  return best.p+String(best.n+1).padStart(best.w,'0');
+}
+function empPick(name,presets,cur){
+  const sel=document.querySelector(`#empF select[name=${name}]`),box=$(name+'New');
+  const seen=new Map();[...(cur?[cur]:[]),...Object.values(ST).map(s=>String(s[name]||'').trim()).filter(Boolean),...presets].forEach(v=>{const k=v.toLowerCase();if(!seen.has(k))seen.set(k,v)});
+  const opts=[...seen.values()].sort((a,b)=>a.localeCompare(b));
+  sel.innerHTML='<option value="">— Select —</option>'+opts.map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">+ Add new…</option>';
+  sel.value=cur||'';box.hidden=true;box.value='';
+  if(!sel.dataset.b){sel.dataset.b=1;sel.addEventListener('change',()=>{box.hidden=sel.value!=='__new';if(!box.hidden)box.focus()})}
 }
 function empRefs(id){let pm=0;Object.values(PR).forEach(p=>{if(p&&p.rows&&p.rows[id])pm++});const av=Object.values(AV).filter(v=>v.staff===id).length,hr=Object.values(HRD).filter(r=>r.staff===id).length;return{pm,av,hr}}
 function delEmp(id,btn){
@@ -503,6 +519,7 @@ function delEmp(id,btn){
 function saveEmp(e){
   e.preventDefault();const f=$('empF'),o={};
   for(const el of f.elements){if(!el.name)continue;const v=el.value.trim();if(EMP_NUM.includes(el.name)){if(v===''){continue}const n=parse(v);if(n===null){$('empMsg').textContent=`"${el.closest('label').firstChild.textContent.trim()}" sahi number nahi.`;el.focus();return}o[el.name]=n}else if(v)o[el.name]=v}
+  for(const k of ['des','dept']){if(f.elements[k].value==='__new'){const t=$(k+'New').value.trim().replace(/\s+/g,' ');if(t)o[k]=t;else delete o[k]}}
   if(!o.name){$('empMsg').textContent='Naam zaroori hai.';return}
   if(!o.salary&&o.salary!==0){$('empMsg').textContent='Basic salary likhein.';return}
   if(o.cnic&&!/^\d{5}-?\d{7}-?\d$/.test(o.cnic)){$('empMsg').textContent='CNIC 13 hindsay hona chahiye (35202-1234567-1).';return}
@@ -2111,7 +2128,7 @@ async function empXlParse(file){
 }
 function empXlApply(){
   if(!empXlPlan||!empXlPlan.length||!empOk()||!ready)return;
-  let n=0,nw=0;empXlPlan.forEach(p=>{ST[p.id]=p.doc;write('staff/'+p.id,p.doc);n++;if(p.isNew)nw++});
+  let n=0,nw=0;empXlPlan.forEach(p=>{if(p.isNew&&!p.doc.code)p.doc.code=nextEmpCode();ST[p.id]=p.doc;write('staff/'+p.id,p.doc);n++;if(p.isNew)nw++});
   audit('Employees bulk update (Excel)',`${n} employees · ${nw} new · ${n-nw} updated`);
   empXlPlan=null;$('empXlBox').hidden=true;$('empXlFile').value='';bump();renderPayroll();toast?.(`${n} employees saved`,'good');
 }

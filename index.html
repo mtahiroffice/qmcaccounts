@@ -758,15 +758,15 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
       <div class="mtop"><b id="empTitle">Employee</b><button type="button" id="empX" aria-label="Close">✕</button></div>
       <form class="efrm" id="empF" autocomplete="off">
         <h4>Bunyadi maloomat</h4>
-        <label>Employee code<input name="code" placeholder="e.g. QMC-014"></label>
+        <label>Employee code<input name="code" readonly placeholder="Auto" title="Pichhle code se khud ban jata hai"></label>
         <label>Full name *<input name="name" required></label>
         <label>Gender<select name="gender"><option value=""></option><option>Male</option><option>Female</option></select></label>
         <label>Title<select name="title"><option value=""></option><option>Mr.</option><option>Miss</option><option>Mrs.</option><option>Ms.</option></select></label>
         <label>Father / husband name<input name="father"></label>
         <label>CNIC<input name="cnic" placeholder="35202-1234567-1" inputmode="numeric"></label>
         <label>Phone<input name="phone" inputmode="tel"></label>
-        <label>Designation<input name="des" placeholder="Nurse, Lab tech…"></label>
-        <label>Department<input name="dept" placeholder="OT, Lab, Ward…"></label>
+        <label>Designation<select name="des" data-pick="des"></select><input id="desNew" hidden placeholder="Nayi designation likhein" autocomplete="off"></label>
+        <label>Department<select name="dept" data-pick="dept"></select><input id="deptNew" hidden placeholder="Naya department likhein" autocomplete="off"></label>
         <label>Joining date<input name="join" type="date"></label>
         <label class="full">Address<input name="addr"></label>
         <h4>Tankhwah</h4>
