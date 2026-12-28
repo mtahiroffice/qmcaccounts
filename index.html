@@ -751,9 +751,9 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     </div>
 
     <div data-pp="stmt" hidden>
-      <div class="foot" style="margin-bottom:10px"><label class="lab" for="stSel">Employee<select id="stSel"></select></label><button id="stPdf">Statement PDF</button></div>
+      <div class="foot" style="margin-bottom:10px;flex-wrap:wrap;align-items:flex-end;gap:10px"><label class="lab" for="stSel">Employee<select id="stSel"></select></label><label class="lab" for="stMon">Month<input type="month" id="stMon"></label><label class="lab" for="stFrom">From date<input type="date" id="stFrom"></label><label class="lab" for="stTo">To date<input type="date" id="stTo"></label><button id="stAll" type="button">All time</button><button id="stPdf">Statement PDF</button><button id="stXls" type="button">Excel</button></div>
       <div id="stHead"></div>
-      <div class="scroll"><table id="stT"><thead><tr><th>Date</th><th class="l">Particulars</th><th>Gross</th><th>Net paid</th><th>Advance baqi</th><th>Loan baqi</th><th>Security jama</th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table id="stT"><thead><tr><th>Date</th><th class="l">Type</th><th class="l">Particulars</th><th>Gross</th><th>Deductions</th><th>Net paid</th><th>Advance balance</th><th>Loan balance</th><th>Security held</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 

@@ -595,20 +595,39 @@ function renderLoans(){
   $('balT').tFoot.innerHTML=`<tr><td>Total</td><td>${money(T.adv)}</td><td>${money(T.loan)}</td><td></td><td>${money(T.sec)}</td><td></td></tr>`;
   $('avH').tBodies[0].innerHTML=Object.values(AV).sort((a,b)=>a.date<b.date?1:-1).map(v=>`<tr><td>${esc(shortDate(v.date))}</td><td class="l">${esc(staffName(v.staff))}</td><td class="l">${SK_L[v.kind||'adv']}</td><td class="l">${esc(acc(v.via||'cash').name)}</td><td class="l">${esc(v.note||'')}</td><td>${money(v.amount)}</td><td><button data-avdel="${esc(v.id)}"${role.admin&&!isLocked(v.date)?'':' disabled'}>✕</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Abhi koi len-den nahi.</td></tr>';
 }
-function stmtRows(sid){
-  const s=ST[sid];if(!s)return{rows:[],s};const ev=[];
-  if(s.openAdv||s.openLoan||s.openSec)ev.push({d:s.join||'',k:'open',t:'Shuru ka balance',adv:+s.openAdv||0,loan:+s.openLoan||0,sec:+s.openSec||0});
-  Object.values(AV).filter(v=>v.staff===sid).forEach(v=>{const a=+v.amount||0,k=v.kind||'adv';ev.push({d:v.date,k,t:SK_L[k]+(v.note?' · '+v.note:''),adv:k==='adv'?a:0,loan:k==='loan'?a:0,sec:k==='secin'?a:k==='secref'?-a:0})});
-  Object.keys(PR).filter(ym=>PR[ym].posted&&PR[ym].rows?.[sid]).forEach(ym=>{const r=prCalc(ym).rows.find(x=>x.s.id===sid);if(!r)return;const parts=[r.loan&&`loan ${money(r.loan)}`,r.adv&&`advance ${money(r.adv)}`,r.sec&&`security ${money(r.sec)}`,r.eobi&&`EOBI ${money(r.eobi)}`,r.fine&&`fine ${money(r.fine)}`,r.other&&`other ${money(r.other)}`].filter(Boolean);ev.push({d:monthEnd(ym),k:'pay',t:`Salary ${ymName(ym)} · ${r.paidDays}${r.legacy?'':'/'+r.dim} din${r.otAmt?` · OT ${money(r.otAmt)}`:''}${parts.length?' · katauti: '+parts.join(', '):''}`,gross:r.gross,net:r.net,adv:-r.adv,loan:-r.loan,sec:r.sec})});
-  ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let A=0,L=0,S=0;
-  return{s,rows:ev.map(e=>{A=r2(A+(e.adv||0));L=r2(L+(e.loan||0));S=r2(S+(e.sec||0));return{...e,A,L,S}})};
+function stmtRows(sid,from,to){
+  const s=ST[sid];if(!s)return{rows:[],s};const ev=[],ord={open:0,adv:1,loan:1,secin:1,secref:1,asset:2,hr:3,pay:4};
+  if(s.openAdv||s.openLoan||s.openSec)ev.push({d:s.join||'',k:'open',type:'Opening',t:'Opening balance (brought in at joining)',adv:+s.openAdv||0,loan:+s.openLoan||0,sec:+s.openSec||0});
+  Object.values(AV).filter(v=>v.staff===sid).forEach(v=>{const a=+v.amount||0,k=v.kind||'adv';ev.push({d:v.date,k,type:k==='adv'?'Advance':k==='loan'?'Loan':'Security',t:SK_L[k]+(v.via?' · via '+acc(v.via).name:'')+(v.note?' · '+v.note:''),adv:k==='adv'?a:0,loan:k==='loan'?a:0,sec:k==='secin'?a:k==='secref'?-a:0,amt:a})});
+  Object.keys(PR).filter(ym=>PR[ym].posted&&PR[ym].rows?.[sid]).forEach(ym=>{const r=prCalc(ym).rows.find(x=>x.s.id===sid);if(!r)return;const parts=[r.eobi&&`EOBI ${money(r.eobi)}`,r.loan&&`loan ${money(r.loan)}`,r.adv&&`advance ${money(r.adv)}`,r.sec&&`security ${money(r.sec)}`,r.fine&&`fine ${money(r.fine)}`,r.other&&`other ${money(r.other)}`].filter(Boolean),at=(()=>{const a=PR[ym].att?.[sid];if(!a)return '';const c=attCounts(a,days(ym).length);return ` · P ${c.P} A ${c.A} L ${c.L}${c.H?' H '+c.H:''}`})();ev.push({d:monthEnd(ym),k:'pay',type:'Salary',t:`Salary ${ymName(ym)} · ${r.paidDays}${r.legacy?'':'/'+r.dim} days${at}${r.otAmt?` · OT ${money(r.otAmt)}`:''}${+r.bonus?` · bonus ${money(r.bonus)}`:''}${parts.length?' · deducted: '+parts.join(', '):''}`,gross:r.gross,ded:r.ded,net:r.net,adv:-r.adv,loan:-r.loan,sec:r.sec,sal:{eobi:+r.eobi||0,loan:+r.loan||0,adv:+r.adv||0,sec:+r.sec||0,fine:+r.fine||0,other:+r.other||0}})});
+  astAll(sid).forEach(a=>{const nm=`${a.item||''}${a.model?' '+a.model:''}${a.serial?' #'+a.serial:''}`;if(a.issued)ev.push({d:a.issued,k:'asset',type:'Asset',t:`Asset issued: ${nm}${a.value?' · value Rs '+money(a.value):''}`});if(a.ret)ev.push({d:a.ret,k:'asset',type:'Asset',t:`Asset returned: ${nm} · ${AST_C[a.retCond]||'Good'}${a.recover?' · recover Rs '+money(a.recover):''}${a.retNote?' · '+a.retNote:''}`})});
+  Object.values(HRD).filter(r=>r.staff===sid).forEach(r=>{ev.push({d:r.date||'',k:'hr',type:'HR',t:`${hrTpl(r.type).n} · ${r.no||''}`})});
+  ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(ord[a.k]||0)-(ord[b.k]||0));
+  let A=0,L=0,S=0;const f=from||'',t2=to||'9999-12-31',all=ev.map(e=>{A=r2(A+(e.adv||0));L=r2(L+(e.loan||0));S=r2(S+(e.sec||0));return{...e,A,L,S}});
+  const before=all.filter(e=>f&&e.d<f),rows=all.filter(e=>(!f||e.d>=f)&&e.d<=t2);
+  const lb=before[before.length-1],open=lb?{A:lb.A,L:lb.L,S:lb.S}:{A:0,L:0,S:0};
+  const tot={gross:0,ded:0,net:0,eobi:0,loan:0,adv:0,sec:0,fine:0,other:0,months:0,advGiven:0,loanGiven:0,secIn:0,secOut:0};
+  rows.forEach(e=>{if(e.k==='pay'){tot.months++;tot.gross+=e.gross||0;tot.ded+=e.ded||0;tot.net+=e.net||0;for(const k of ['eobi','loan','adv','sec','fine','other'])tot[k]+=e.sal[k]}else if(e.k==='adv')tot.advGiven+=e.amt;else if(e.k==='loan')tot.loanGiven+=e.amt;else if(e.k==='secin')tot.secIn+=e.amt;else if(e.k==='secref')tot.secOut+=e.amt});
+  for(const k in tot)tot[k]=r2(tot[k]);
+  const last=rows[rows.length-1],close=last?{A:last.A,L:last.L,S:last.S}:open;
+  return{s,rows,open,close,tot,from:f,to:to||''};
+}
+const stPer=()=>({from:$('stFrom').value||'',to:$('stTo').value||''});
+const stPerTxt=(f,t)=>f||t?`${f?shortDate(f):'start'} to ${t?shortDate(t):'today'}`:'All time';
+function stmtTable(d){
+  const rows=[];
+  if(d.from)rows.push({d:d.from,type:'',t:'Balance brought forward',A:d.open.A,L:d.open.L,S:d.open.S,bf:1});
+  d.rows.forEach(e=>rows.push(e));
+  return rows;
 }
 function renderStmt(){
   const cur=$('stSel').value;$('stSel').innerHTML=Object.values(ST).sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.status==='left'?' (left)':''}</option>`).join('');if(cur&&ST[cur])$('stSel').value=cur;
-  const{s,rows}=stmtRows($('stSel').value);if(!s){$('stHead').innerHTML='';$('stT').tBodies[0].innerHTML='<tr><td class="empty">Koi employee nahi.</td></tr>';return}
-  const b=staffBal(s.id),paid=rows.reduce((t,x)=>t+(x.net||0),0);
-  $('stHead').innerHTML=`<div class="big3" style="margin-bottom:12px"><div><span>${esc(s.des||'Employee')}${s.code?' · '+esc(s.code):''}</span><b style="font-size:22px">${esc(s.name)}</b><span>Basic ${money(s.salary)}${s.join?' · joined '+esc(shortDate(s.join)):''}</span></div><div><span>Ab tak net tankhwah di</span><b>${money(paid)}</b></div><div><span>Baqi: advance / loan · security jama</span><b style="font-size:20px">${money(b.adv)} / ${money(b.loan)} · ${money(b.sec)}</b></div></div>`;
-  $('stT').tBodies[0].innerHTML=rows.map(x=>`<tr><td>${x.d?esc(shortDate(x.d)):''}</td><td class="l">${esc(x.t)}</td><td>${x.gross?money(x.gross):''}</td><td>${x.net?money(x.net):''}</td><td>${money(x.A)}</td><td>${money(x.L)}</td><td>${money(x.S)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Abhi koi record nahi.</td></tr>';
+  const pr=stPer(),d=stmtRows($('stSel').value,pr.from,pr.to),s=d.s;if(!s){$('stHead').innerHTML='';$('stT').tBodies[0].innerHTML='<tr><td colspan="9" class="empty">No employee yet.</td></tr>';return}
+  const T=d.tot,P=astPend(s.id),chip=(l,v,c)=>`<div><span>${l}</span><b style="font-size:17px${c?';color:'+c:''}">${v}</b></div>`;
+  $('stHead').innerHTML=`<div class="big3" style="margin-bottom:10px"><div><span>${esc(s.des||'Employee')}${s.dept?' · '+esc(s.dept):''}${s.code?' · '+esc(s.code):''}</span><b style="font-size:22px">${esc(s.name)}</b><span>Basic Rs ${money(s.salary)}${s.join?' · joined '+esc(shortDate(s.join)):''}${s.status==='left'?' · left '+(s.left?esc(shortDate(s.left)):''):''}${s.cnic?' · CNIC '+esc(s.cnic):''}${s.phone?' · '+esc(s.phone):''}</span></div><div><span>Period: ${esc(stPerTxt(d.from,d.to))}</span><b>Net paid ${money(T.net)}</b><span>${T.months} salary month(s) · gross ${money(T.gross)} · deductions ${money(T.ded)}</span></div><div><span>Balance at end of period</span><b style="font-size:18px">Adv ${money(d.close.A)} · Loan ${money(d.close.L)} · Sec ${money(d.close.S)}</b>${P.length?`<span class="astp">${P.length} asset(s) not returned (Rs ${money(P.reduce((t,a)=>t+(+a.value||0),0))})</span>`:''}</div></div>
+<div class="big3" style="margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${chip('EOBI deducted',money(T.eobi))}${chip('Loan given / deducted',money(T.loanGiven)+' / '+money(T.loan))}${chip('Advance given / deducted',money(T.advGiven)+' / '+money(T.adv))}${chip('Security taken / returned',money(T.sec+T.secIn)+' / '+money(T.secOut))}${chip('Fine + other',money(T.fine+T.other))}</div>`;
+  const tr=stmtTable(d);
+  $('stT').tBodies[0].innerHTML=tr.map(x=>`<tr${x.bf?' style="font-weight:700;background:var(--mist)"':''}><td>${x.d?esc(shortDate(x.d)):''}</td><td class="l">${esc(x.type||'')}</td><td class="l">${esc(x.t)}</td><td>${x.gross?money(x.gross):''}</td><td>${x.ded?money(x.ded):''}</td><td>${x.net?money(x.net):''}</td><td>${money(x.A)}</td><td>${money(x.L)}</td><td>${money(x.S)}</td></tr>`).join('')+(d.rows.length?`<tr style="font-weight:700"><td></td><td></td><td class="l">Total for period · closing balance</td><td>${money(T.gross)}</td><td>${money(T.ded)}</td><td>${money(T.net)}</td><td>${money(d.close.A)}</td><td>${money(d.close.L)}</td><td>${money(d.close.S)}</td></tr>`:`<tr><td colspan="9" class="empty">No transactions in this period.</td></tr>`);
 }
 function savePayroll(){const p=PR[prYm]||{ym:prYm,rows:{}};write('payroll/'+prYm,{ym:prYm,rows:p.rows||{},att:p.att||{},via:p.via||'cash',posted:!!p.posted,t:Date.now()})}
 
@@ -998,11 +1017,22 @@ function pdfSalary(slips){
   });
   savePdf(doc,`QMC Salary Slips ${prYm}.pdf`);
 }
+function stmtXlsx(){
+  if(!xlsReady())return;const pr=stPer(),d=stmtRows($('stSel').value,pr.from,pr.to),s=d.s;if(!s)return;
+  const rows=stmtTable(d).map(x=>x.bf?{kind:'grp',cells:[x.d?shortDate(x.d):'',x.type,x.t,'','','',x.A,x.L,x.S]}:[x.d?shortDate(x.d):'',x.type||'',x.t,x.gross||'',x.ded||'',x.net||'',x.A,x.L,x.S]);
+  rows.push({kind:'tot',cells:['','','Total for period / closing balance',d.tot.gross,d.tot.ded,d.tot.net,d.close.A,d.close.L,d.close.S]});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,tableSheet('Employee Statement',`${C.org||'QMC'} · ${s.name}${s.code?' ('+s.code+')':''} · ${stPerTxt(d.from,d.to)}`,['Date','Type','Particulars','Gross','Deductions','Net paid','Advance balance','Loan balance','Security held'],rows,[12,10,70,12,12,12,14,14,14]),'Statement');
+  saveBook(wb,`QMC Statement ${s.name.replace(/[^\w ]/g,'')} ${pr.from||'all'} to ${pr.to||'today'}.xlsx`);
+}
 function pdfStmt(){
-  if(!pdfReady())return;const{s,rows}=stmtRows($('stSel').value);if(!s)return;
-  const{doc,W,y}=pdfDoc('EMPLOYEE STATEMENT',todayISO());
-  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(`${s.name}${s.code?' ('+s.code+')':''}`,40,y);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(`${s.des||''}${s.dept?' · '+s.dept:''}${s.cnic?' · CNIC '+s.cnic:''} · Basic Rs ${pm(s.salary)}`,40,y+14);
-  const yy=tbl(doc,y+26,['Date','Particulars','Gross','Net paid','Advance','Loan','Security'],rows.map(x=>[x.d?shortDate(x.d):'',x.t,x.gross?pm(x.gross):'',x.net?pm(x.net):'',pm(x.A),pm(x.L),pm(x.S)]),{styles:{fontSize:8,cellPadding:3},columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}}});
+  if(!pdfReady())return;const pr=stPer(),d=stmtRows($('stSel').value,pr.from,pr.to),s=d.s;if(!s)return;
+  const{doc,W,y}=pdfDoc('EMPLOYEE STATEMENT',stPerTxt(d.from,d.to),{landscape:true});const T=d.tot;
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(`${s.name}${s.code?' ('+s.code+')':''}`,40,y);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.text(`${s.des||''}${s.dept?' · '+s.dept:''}${s.cnic?' · CNIC '+s.cnic:''}${s.phone?' · '+s.phone:''} · Basic Rs ${pm(s.salary)}${s.join?' · Joined '+shortDate(s.join):''}${s.status==='left'?' · Left '+(s.left?shortDate(s.left):''):''}`,40,y+14);
+  const sum=tbl(doc,y+24,['Salary months','Gross','Deductions','Net paid','EOBI','Loan given / deducted','Advance given / deducted','Security taken / returned','Closing: Adv / Loan / Sec'],[[String(T.months),pm(T.gross),pm(T.ded),pm(T.net),pm(T.eobi),pm(T.loanGiven)+' / '+pm(T.loan),pm(T.advGiven)+' / '+pm(T.adv),pm(T.sec+T.secIn)+' / '+pm(T.secOut),pm(d.close.A)+' / '+pm(d.close.L)+' / '+pm(d.close.S)]],{styles:{fontSize:8,cellPadding:3,halign:'center'}});
+  const tr=stmtTable(d),body=tr.map(x=>[x.d?shortDate(x.d):'',x.type||'',x.t,x.gross?pm(x.gross):'',x.ded?pm(x.ded):'',x.net?pm(x.net):'',pm(x.A),pm(x.L),pm(x.S)]);
+  if(d.rows.length)body.push(['','','Total for period · closing balance',pm(T.gross),pm(T.ded),pm(T.net),pm(d.close.A),pm(d.close.L),pm(d.close.S)]);
+  const kinds={};if(d.rows.length)kinds[body.length-1]='tot';tr.forEach((x,i)=>{if(x.bf)kinds[i]='grp'});
+  const yy=tbl(doc,sum+10,['Date','Type','Particulars','Gross','Deductions','Net paid','Advance','Loan','Security'],body,{kinds,styles:{fontSize:7.5,cellPadding:2.5},columnStyles:{0:{cellWidth:52},1:{cellWidth:46},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{halign:'right'}}});
   signs(doc,W,yy,['Employee signature','Accountant','Approved by']);savePdf(doc,`QMC Statement ${s.name}.pdf`);
 }
 
@@ -1877,6 +1907,9 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
   PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
 $('prQ').addEventListener('input',()=>{if(prTab==='sheet')renderPayroll()});$('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
 $('stSel').addEventListener('change',renderStmt);
+$('stMon').addEventListener('change',()=>{const m=$('stMon').value;if(m){$('stFrom').value=m+'-01';$('stTo').value=monthEnd(m)}renderStmt()});
+['stFrom','stTo'].forEach(i=>$(i).addEventListener('change',()=>{$('stMon').value='';renderStmt()}));
+$('stAll').onclick=()=>{$('stMon').value=$('stFrom').value=$('stTo').value='';renderStmt()};$('stXls').onclick=stmtXlsx;
 $('empShowLeft').addEventListener('change',renderEmp);
 
 
