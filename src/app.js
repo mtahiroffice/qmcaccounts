@@ -38,7 +38,7 @@ const DEF_E=['Loan','Advance / Salary / OT','Advertise Budget','Anesthetic Fee',
 const ONLINE_E=new Set(['DR Share / online','Lab share online','Patient share online / pkg pharmacy']);
 const NAME_MAP={'Loan':'loanpay','Pharmacy Loan':'pharmloan','Drawing (Dr Imran sb Exp)':'drawings','Hospital Equipment':'fa_equip'};
 const defHeads=()=>({income:DEF_I.map(([n,o],i)=>({id:'i'+(i+1),name:n,on:o})),expense:DEF_E.map((n,i)=>({id:'e'+(i+1),name:n,on:ONLINE_E.has(n)?1:0}))});
-const GROUPS={asset:['Cash & bank','Receivables','Fixed assets','Other assets'],liability:['Payables','Loans','Other liabilities'],equity:['Capital'],income:['Other income'],expense:['Other expenses']};
+const GROUPS={asset:['Cash & bank','Receivables','Inventory & stores','Prepayments & deposits','Fixed assets','Other assets'],liability:['Payables','Accrued & statutory','Loans','Other liabilities'],equity:['Capital'],income:['Patient services income','Diagnostics income','Pharmacy & other sales','Other income'],expense:['Cost of services','Staff cost','Operating expenses','Other expenses']};
 const G2T={};for(const[t,gs]of Object.entries(GROUPS))gs.forEach(g=>G2T[g]=t);
 const DEF_COA=[
  ['cash','1001','Cash in Hand','Cash & bank'],['bank1','1010','Bank – Main Account','Cash & bank'],['wallet','1020','JazzCash / Easypaisa','Cash & bank'],
@@ -47,7 +47,162 @@ const DEF_COA=[
  ['pay_dr','2001','Doctor Shares Payable','Payables'],['pay_sup','2002','Suppliers Payable','Payables'],['pay_sal','2003','Salaries Payable','Payables'],['sec_dep','2004','Staff Security Deposits','Payables'],['eobi_pay','2005','EOBI Payable','Payables'],
  ['loanpay','2101','Loans Payable','Loans'],['pharmloan','2102','Pharmacy Loan','Loans'],
  ['capital','3001','Capital – Dr Imran Qadir','Capital'],['drawings','3101','Drawings – Dr Imran Qadir','Capital'],['retained','3901','Retained Earnings','Capital'],
- ['salexp','5801','Salaries & Wages','Other expenses'],['depexp','5901','Depreciation Expense','Other expenses'],['cashdiff','5902','Cash Short / Excess','Other expenses'],['otherinc','4901','Other Income','Other income'],['fineinc','4902','Staff Fines','Other income']
+ ['salexp','5801','Salaries & Wages','Other expenses'],['depexp','5901','Depreciation Expense','Other expenses'],['cashdiff','5902','Cash Short / Excess','Other expenses'],['otherinc','4901','Other Income','Other income'],['fineinc','4902','Staff Fines','Other income'],
+ ['bank2','1011','Bank – Secondary Account','Cash & bank'],
+ ['bank_pay','1012','Bank – Payroll Account','Cash & bank'],
+ ['bank_doc','1013','Bank – Doctors Share Account','Cash & bank'],
+ ['cash_opd','1021','Cash – OPD Counter','Cash & bank'],
+ ['cash_er','1022','Cash – Emergency Counter','Cash & bank'],
+ ['cash_ipd','1023','Cash – IPD / Admission Counter','Cash & bank'],
+ ['cash_pharm','1024','Cash – Pharmacy Counter','Cash & bank'],
+ ['cash_lab','1025','Cash – Lab & Radiology Counter','Cash & bank'],
+ ['petty','1030','Petty Cash','Cash & bank'],
+ ['chq_hand','1040','Cheques in Hand (post-dated)','Cash & bank'],
+ ['pos_clear','1050','Card / POS Settlement Clearing','Cash & bank'],
+ ['recv_pat','1102','Receivable – Patients (credit bills)','Receivables'],
+ ['recv_corp','1103','Receivable – Corporate / Employer Panels','Receivables'],
+ ['recv_govt','1104','Receivable – Government Schemes (Sehat Card etc.)','Receivables'],
+ ['recv_dr','1105','Receivable – Doctors','Receivables'],
+ ['recv_other','1106','Receivable – Others','Receivables'],
+ ['unbilled','1107','Unbilled Revenue – Admitted Patients (running IPD bills)','Receivables'],
+ ['inv_pharm','1401','Inventory – Pharmacy Medicines','Inventory & stores'],
+ ['inv_surg','1402','Inventory – Surgical Items & Disposables','Inventory & stores'],
+ ['inv_lab','1403','Inventory – Pathology Lab Reagents & Chemicals','Inventory & stores'],
+ ['inv_rad','1404','Inventory – Radiology Films, Contrast & Consumables','Inventory & stores'],
+ ['inv_ot','1405','Inventory – OT Consumables, Sutures & Implants','Inventory & stores'],
+ ['inv_linen','1406','Inventory – Linen & Uniforms','Inventory & stores'],
+ ['inv_stat','1407','Inventory – Stationery & Printing','Inventory & stores'],
+ ['inv_house','1408','Inventory – Housekeeping & Cleaning','Inventory & stores'],
+ ['inv_kitchen','1409','Inventory – Kitchen / Patient Diet','Inventory & stores'],
+ ['inv_gas','1410','Inventory – Oxygen & Medical Gas Cylinders','Inventory & stores'],
+ ['inv_spare','1411','Inventory – Spare Parts & Maintenance Items','Inventory & stores'],
+ ['prep_rent','1501','Prepaid Rent','Prepayments & deposits'],
+ ['prep_ins','1502','Prepaid Insurance','Prepayments & deposits'],
+ ['dep_util','1503','Security Deposits Paid (electricity, gas, rent)','Prepayments & deposits'],
+ ['adv_sup','1504','Advances to Suppliers','Prepayments & deposits'],
+ ['adv_tax','1505','Advance Income Tax / Withholding Tax Receivable','Prepayments & deposits'],
+ ['stax_in','1506','Sales Tax Receivable (input tax)','Prepayments & deposits'],
+ ['prep_other','1507','Other Prepayments','Prepayments & deposits'],
+ ['fa_land','1206','Land','Fixed assets'],
+ ['fa_lab','1207','Pathology Lab Equipment & Analyzers','Fixed assets',10],
+ ['fa_rad','1208','Radiology Equipment (X-ray, Ultrasound, CT, ECG)','Fixed assets',10],
+ ['fa_ot','1209','OT Equipment & Surgical Instruments','Fixed assets',15],
+ ['fa_ward','1210','Ward, ICU & Patient Equipment (beds, monitors, ventilators)','Fixed assets',10],
+ ['fa_gen','1211','Generator & Electrical Installations','Fixed assets',10],
+ ['fa_ac','1212','Air Conditioners, Solar & Cooling','Fixed assets',10],
+ ['fa_office','1213','Office Equipment','Fixed assets',10],
+ ['fa_lease','1214','Leasehold Improvements','Fixed assets',10],
+ ['fa_cwip','1215','Capital Work in Progress','Fixed assets'],
+ ['fa_soft','1216','Software & Website (intangible)','Fixed assets',25],
+ ['fa_amb','1217','Ambulance','Fixed assets',15],
+ ['oa_prelim','1301','Preliminary & Pre-operating Expenses','Other assets'],
+ ['oa_ltdep','1302','Long-term Deposits','Other assets'],
+ ['oa_other','1303','Other Assets','Other assets'],
+ ['pay_pharm','2006','Suppliers – Pharmacy / Medicines','Payables'],
+ ['pay_lab','2007','Suppliers – Lab, Radiology & OT Consumables','Payables'],
+ ['pay_capex','2008','Creditors – Equipment & Capital Purchases','Payables'],
+ ['pat_adv','2009','Patient Advance Deposits (admission deposits)','Payables'],
+ ['pay_other','2010','Other Payables','Payables'],
+ ['pay_refund','2011','Patient Refunds Payable','Payables'],
+ ['acc_exp','2051','Accrued Expenses','Accrued & statutory'],
+ ['acc_util','2052','Utilities Payable','Accrued & statutory'],
+ ['acc_rent','2053','Rent Payable','Accrued & statutory'],
+ ['wht_sal','2054','Income Tax Withheld from Salaries','Accrued & statutory'],
+ ['wht_sup','2055','Withholding Tax Payable (suppliers / doctors)','Accrued & statutory'],
+ ['stax_out','2056','Sales Tax Payable (output tax)','Accrued & statutory'],
+ ['pessi','2057','PESSI / Social Security Payable','Accrued & statutory'],
+ ['acc_bonus','2058','Staff Bonus Payable','Accrued & statutory'],
+ ['acc_grat','2059','Gratuity & Leave Encashment Provision','Accrued & statutory'],
+ ['tax_prov','2060','Provision for Income Tax','Accrued & statutory'],
+ ['zakat_pay','2061','Zakat / Charity Payable','Accrued & statutory'],
+ ['bank_loan','2103','Bank Loan / Running Finance','Loans'],
+ ['lease_liab','2104','Equipment Lease / Financing Liability','Loans'],
+ ['dir_loan','2105','Loan from Director / Owner','Loans'],
+ ['other_loan','2106','Loans from Others','Loans'],
+ ['capital2','3002','Additional Capital Introduced','Capital'],
+ ['capital_p','3003','Partner Capital','Capital'],
+ ['draw2','3102','Drawings – Personal Expenses Paid by Hospital','Capital'],
+ ['owner_cur','3201','Owner Current Account','Capital'],
+ ['reval','3301','Revaluation Reserve','Capital'],
+ ['inc_opd','4101','OPD Consultation Fees','Patient services income'],
+ ['inc_er','4102','Emergency / Casualty Income','Patient services income'],
+ ['inc_bed','4103','IPD Room / Bed Charges','Patient services income'],
+ ['inc_nurse','4104','IPD Nursing, Procedures & Dressing','Patient services income'],
+ ['inc_ot','4105','Operation Theatre Charges','Patient services income'],
+ ['inc_surg','4106','Surgeon & Anaesthesia Fees','Patient services income'],
+ ['inc_del','4107','Delivery / Maternity Charges','Patient services income'],
+ ['inc_icu','4108','ICU / HDU Charges','Patient services income'],
+ ['inc_amb','4109','Ambulance Charges','Patient services income'],
+ ['inc_physio','4110','Physiotherapy & Other Services','Patient services income'],
+ ['inc_disc','4120','Discounts Allowed to Patients (contra)','Patient services income'],
+ ['inc_ref','4121','Refunds to Patients (contra)','Patient services income'],
+ ['inc_path','4201','Pathology Lab Income','Diagnostics income'],
+ ['inc_collect','4202','Pathology – Collection Centre / Outside Samples','Diagnostics income'],
+ ['inc_xray','4203','Radiology – X-ray','Diagnostics income'],
+ ['inc_us','4204','Radiology – Ultrasound','Diagnostics income'],
+ ['inc_ct','4205','Radiology – CT Scan / MRI','Diagnostics income'],
+ ['inc_ecg','4206','ECG, Echo & Other Diagnostics','Diagnostics income'],
+ ['inc_pharm','4301','Pharmacy Sales','Pharmacy & other sales'],
+ ['inc_pharm_ret','4302','Pharmacy Sales Returns (contra)','Pharmacy & other sales'],
+ ['inc_canteen','4303','Canteen / Parking / Rent Income','Pharmacy & other sales'],
+ ['inc_int','4903','Interest / Profit on Bank Deposits','Other income'],
+ ['inc_gain','4904','Gain on Sale of Assets','Other income'],
+ ['inc_misc','4905','Miscellaneous Income','Other income'],
+ ['cos_pharm','5101','Cost of Medicines Sold / Consumed','Cost of services'],
+ ['cos_surg','5102','Surgical Items & Disposables Consumed','Cost of services'],
+ ['cos_lab','5103','Lab Reagents & Chemicals Consumed','Cost of services'],
+ ['cos_rad','5104','Radiology Films & Contrast Consumed','Cost of services'],
+ ['cos_ot','5105','OT Consumables & Implants Consumed','Cost of services'],
+ ['cos_drshare','5106','Doctor / Consultant Share','Cost of services'],
+ ['cos_surgfee','5107','Surgeon & Anaesthetist Fees Paid','Cost of services'],
+ ['cos_outlab','5108','Outside Lab / Referral Charges','Cost of services'],
+ ['cos_gas','5109','Oxygen & Medical Gases','Cost of services'],
+ ['cos_diet','5110','Patient Diet & Kitchen','Cost of services'],
+ ['cos_linen','5111','Linen & Laundry','Cost of services'],
+ ['cos_waste','5112','Medical Waste Disposal','Cost of services'],
+ ['cos_expiry','5113','Expired / Damaged Stock Written Off','Cost of services'],
+ ['cos_adj','5114','Stock Adjustments (shortage / excess)','Cost of services'],
+ ['stf_bonus','5201','Staff Bonus & Allowances','Staff cost'],
+ ['stf_eobi','5202','Employer EOBI / Social Security Contribution','Staff cost'],
+ ['stf_welfare','5203','Staff Welfare & Refreshments','Staff cost'],
+ ['stf_uniform','5204','Staff Uniforms','Staff cost'],
+ ['stf_train','5205','Recruitment & Training','Staff cost'],
+ ['stf_grat','5206','Gratuity & Leave Expense','Staff cost'],
+ ['stf_med','5207','Staff Medical Expense','Staff cost'],
+ ['op_elec','5301','Electricity','Operating expenses'],
+ ['op_gas','5302','Gas','Operating expenses'],
+ ['op_water','5303','Water','Operating expenses'],
+ ['op_tel','5304','Telephone & Internet','Operating expenses'],
+ ['op_genfuel','5305','Generator Fuel & Running','Operating expenses'],
+ ['op_rent','5306','Rent','Operating expenses'],
+ ['op_rm_bld','5307','Repairs & Maintenance – Building','Operating expenses'],
+ ['op_rm_med','5308','Repairs & Maintenance – Medical Equipment','Operating expenses'],
+ ['op_rm_lab','5309','Repairs & Maintenance – Lab & Radiology Equipment','Operating expenses'],
+ ['op_rm_ot','5310','OT Instruments Repair & Sterilization','Operating expenses'],
+ ['op_amc','5311','AMC / Service Contracts','Operating expenses'],
+ ['op_clean','5312','Cleaning & Housekeeping','Operating expenses'],
+ ['op_guard','5313','Security Guards','Operating expenses'],
+ ['op_print','5314','Printing & Stationery','Operating expenses'],
+ ['op_post','5315','Postage & Courier','Operating expenses'],
+ ['op_veh','5316','Vehicle & Ambulance Running','Operating expenses'],
+ ['op_travel','5317','Travelling & Conveyance','Operating expenses'],
+ ['op_adv','5318','Advertisement & Marketing','Operating expenses'],
+ ['op_legal','5319','Legal & Professional Fees','Operating expenses'],
+ ['op_audit','5320','Audit & Accounting Fees','Operating expenses'],
+ ['op_licence','5321','Licences, Registration & Renewals (PHC, PNC, DRAP)','Operating expenses'],
+ ['op_ins','5322','Insurance','Operating expenses'],
+ ['op_it','5323','Software & IT Subscriptions','Operating expenses'],
+ ['op_donate','5324','Donations & Charity','Operating expenses'],
+ ['op_ent','5325','Entertainment','Operating expenses'],
+ ['op_taxes','5326','Property Tax & Local Rates','Operating expenses'],
+ ['op_misc','5327','Miscellaneous Expenses','Operating expenses'],
+ ['ex_bank','5810','Bank Charges','Other expenses'],
+ ['ex_markup','5811','Markup / Interest Expense','Other expenses'],
+ ['ex_loss','5812','Loss on Disposal of Assets','Other expenses'],
+ ['ex_bad','5813','Bad Debts Written Off','Other expenses'],
+ ['ex_tax','5814','Income Tax Expense','Other expenses'],
+ ['ex_zakat','5815','Zakat','Other expenses'],
+ ['ex_penalty','5816','Fines & Penalties','Other expenses']
 ].map(([id,code,name,group,rate])=>({id,code,name,group,type:G2T[group],...(rate?{rate}:{})}));
 const SYS_ACC=['cash','retained','accdep','depexp','salexp','cashdiff','adv_staff','loan_staff','sec_dep','eobi_pay','fineinc'];
 const defCOA=()=>({accounts:DEF_COA.map(a=>({...a})),start:'2026-12-01',org:'Qadir Medical Complex',addr:''});
@@ -756,7 +911,7 @@ function renderSearch(){
   $('sCount').textContent=`${res.length} result${res.length===1?'':'s'} · ${perText()}${res.length>300?' · pehle 300 dikhaye':''} · total ${money(res.reduce((t,x)=>t+x.amt,0))}`;
   $('sT').tBodies[0].innerHTML=res.slice(0,300).map(t=>`<tr><td>${esc(shortDate(t.d))}</td><td class="l">${TYPE_L[t.type]}${t.no?' · '+esc(t.no):''}</td><td class="l">${esc(t.desc)}</td><td class="l">${t.lines.map(l=>`${l.dr?'Dr':'Cr'} ${esc(acc(l.a).name)}`).join('<br>')}</td><td>${money(t.amt)}</td><td>${t.type==='i'||t.type==='e'?`<button data-sgo="${t.d}">Open</button>`:t.type==='jv'?`<button data-jpdf="${esc(t.ref)}">PDF</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Kuch nahi mila.</td></tr>';
 }
-function faRows(y){const end=y+'-12-31';return C.accounts.filter(a=>a.group==='Fixed assets'&&a.id!=='accdep'&&!a.off).sort(sortAcc).map(a=>{const cost=balTo(a.id,end),rate=+a.rate||0;return{a,cost,rate,dep:r2(cost*rate/100)}})}
+function faRows(y){const end=y+'-12-31';return C.accounts.filter(a=>a.group==='Fixed assets'&&a.id!=='accdep'&&!a.off).sort(sortAcc).map(a=>{const cost=balTo(a.id,end),rate=+a.rate||0;return{a,cost,rate,dep:r2(cost*rate/100)}}).filter(x=>x.cost)}
 function renderAssets(){
   const y=P.to.slice(0,4),rows=faRows(y),end=y+'-12-31';$('faHead').textContent=`Fixed assets · ${y}`;
   const ad=-balTo('accdep',end),tot=rows.reduce((t,x)=>t+x.cost,0),td=rows.reduce((t,x)=>t+x.dep,0);
@@ -1430,8 +1585,8 @@ function anRP(){
 }
 function ratioData(){
   const p=pnl(P.from,P.to),b=bsheet(P.to),nd=daysBetween(P.from,P.to),T=totalsByAcc(P.from,P.to,false);
-  const sal=r2(T.salexp||0),grp=g=>r2(Object.entries(b.g.Assets||{}).filter(([k])=>g.includes(k)).flatMap(([,v])=>v).reduce((s,x)=>s+x.v,0)),cur=grp(['Cash & bank','Receivables','Other assets']),cashb=grp(['Cash & bank']);
-  const cl=r2(Object.entries(b.g.Liabilities||{}).filter(([k])=>['Payables','Other liabilities'].includes(k)).flatMap(([,v])=>v).reduce((s,x)=>s+x.v,0));
+  const sal=r2(T.salexp||0),grp=g=>r2(Object.entries(b.g.Assets||{}).filter(([k])=>g.includes(k)).flatMap(([,v])=>v).reduce((s,x)=>s+x.v,0)),cur=grp(['Cash & bank','Receivables','Inventory & stores','Prepayments & deposits','Other assets']),cashb=grp(['Cash & bank']);
+  const cl=r2(Object.entries(b.g.Liabilities||{}).filter(([k])=>['Payables','Accrued & statutory','Other liabilities'].includes(k)).flatMap(([,v])=>v).reduce((s,x)=>s+x.v,0));
   const dExp=p.te/nd;
   return{p,b,nd,sal,cur,cashb,cl,margin:p.ti?p.net/p.ti*100:0,expR:p.ti?p.te/p.ti*100:0,salP:p.ti?sal/p.ti*100:0,avgI:p.ti/nd,bep:dExp,cover:dExp>0?cashb/dExp:null,curR:cl>0?cur/cl:null,debt:b.A?b.L/b.A*100:0};
 }
@@ -2703,7 +2858,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 const maskNo=n=>{const d=String(n||'').replace(/\s/g,'');return d.length>4?'••••'+d.slice(-4):d};
 const bankLine=a=>[a.bankName,a.title,a.number&&('A/C '+a.number),a.iban&&('IBAN '+a.iban),a.branch&&(a.branch+(a.branchCode?' ('+a.branchCode+')':''))].filter(Boolean).join(' · ');
 let accEdit=null;
-const GBASE={'Cash & bank':1000,'Receivables':1100,'Fixed assets':1200,'Other assets':1300,'Payables':2000,'Loans':2100,'Other liabilities':2200,'Capital':3000,'Other income':4900,'Other expenses':5900};
+const GBASE={'Cash & bank':1000,'Receivables':1100,'Fixed assets':1200,'Other assets':1300,'Inventory & stores':1400,'Prepayments & deposits':1500,'Payables':2000,'Accrued & statutory':2050,'Loans':2100,'Other liabilities':2200,'Capital':3000,'Patient services income':4100,'Diagnostics income':4200,'Pharmacy & other sales':4300,'Other income':4900,'Cost of services':5100,'Staff cost':5200,'Operating expenses':5300,'Other expenses':5900};
 function openAcc(id,preset){
   accEdit=id||null;const a=id?C.accounts.find(x=>x.id===id):{group:'Cash & bank',kind:'bank',...(preset||{})};if(!a)return;
   const f=$('accF'),grpOpts=s=>Object.entries(GROUPS).map(([t,gs])=>`<optgroup label="${TL[t]}">${gs.map(g=>`<option${g===s?' selected':''}>${g}</option>`).join('')}</optgroup>`).join('');
