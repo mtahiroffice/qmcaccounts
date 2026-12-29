@@ -746,6 +746,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
       <p class="hint" style="margin:0 0 6px">Pichle mahine ka baqi + is mahine diya − salary se katauti = naya baqi (agle mahine ka pichla).</p>
       <div class="scroll"><table id="regT"></table></div>
       <h3 style="margin:22px 0 6px">Balances (aaj tak)</h3>
+      <div class="note info" id="secAcc" style="margin-bottom:8px"></div>
       <div class="scroll"><table id="balT"><thead><tr><th class="l">Employee</th><th>Advance baqi</th><th>Loan baqi</th><th>Loan qist / mahina</th><th>Security jama</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
       <h3 style="margin:22px 0 6px">History</h3>
       <div class="scroll"><table id="avH"><thead><tr><th>Date</th><th class="l">Employee</th><th class="l">Type</th><th class="l">Via</th><th class="l">Note</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -779,7 +780,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <label>OT rate / ghanta<input name="otRate" inputmode="decimal" placeholder="Khali = basic ÷ din ÷ 8"></label>
         <label>EOBI katauti / mahina<input name="eobi" inputmode="decimal" placeholder="Khali = koi nahi"></label>
         <label>Loan qist / mahina<input name="loanInst" inputmode="decimal"></label>
-        <label>Security katauti / mahina<input name="secMonthly" inputmode="decimal"></label>
+        <label>Security % of gross salary / month<input name="secPct" inputmode="decimal" placeholder="e.g. 5 (blank = fixed amount below)"></label>
+        <label>Security katauti / mahina (fixed)<input name="secMonthly" inputmode="decimal"></label>
         <label>Security ki kul had (target)<input name="secTarget" inputmode="decimal" placeholder="Khali = koi had nahi"></label>
         <label>Bank / account (salary ke liye)<input name="bank"></label>
         <h4>Shuru ke balance (agar pehle se hon)</h4>

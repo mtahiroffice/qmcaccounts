@@ -746,6 +746,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
       <p class="hint" style="margin:0 0 6px">Pichle mahine ka baqi + is mahine diya − salary se katauti = naya baqi (agle mahine ka pichla).</p>
       <div class="scroll"><table id="regT"></table></div>
       <h3 style="margin:22px 0 6px">Balances (aaj tak)</h3>
+      <div class="note info" id="secAcc" style="margin-bottom:8px"></div>
       <div class="scroll"><table id="balT"><thead><tr><th class="l">Employee</th><th>Advance baqi</th><th>Loan baqi</th><th>Loan qist / mahina</th><th>Security jama</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
       <h3 style="margin:22px 0 6px">History</h3>
       <div class="scroll"><table id="avH"><thead><tr><th>Date</th><th class="l">Employee</th><th class="l">Type</th><th class="l">Via</th><th class="l">Note</th><th>Amount</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -779,7 +780,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <label>OT rate / ghanta<input name="otRate" inputmode="decimal" placeholder="Khali = basic ÷ din ÷ 8"></label>
         <label>EOBI katauti / mahina<input name="eobi" inputmode="decimal" placeholder="Khali = koi nahi"></label>
         <label>Loan qist / mahina<input name="loanInst" inputmode="decimal"></label>
-        <label>Security katauti / mahina<input name="secMonthly" inputmode="decimal"></label>
+        <label>Security % of gross salary / month<input name="secPct" inputmode="decimal" placeholder="e.g. 5 (blank = fixed amount below)"></label>
+        <label>Security katauti / mahina (fixed)<input name="secMonthly" inputmode="decimal"></label>
         <label>Security ki kul had (target)<input name="secTarget" inputmode="decimal" placeholder="Khali = koi had nahi"></label>
         <label>Bank / account (salary ke liye)<input name="bank"></label>
         <h4>Shuru ke balance (agar pehle se hon)</h4>
@@ -1879,10 +1881,10 @@ function prCalc(ym){
     const otAmt=r.otHours==null&&r.ot!=null?+r.ot:r2(otHours*otRate);
     const bonus=+r.bonus||0,mb=staffMonth(s.id,ym),bal=mb.avail;
     const dv=(k,v)=>r[k]!=null?+r[k]:r2(v);
-    const aA=r2(Math.max(0,bal.adv)),aL=r2(Math.max(0,Math.min(+s.loanInst||0,bal.loan))),aS=r2(Math.max(0,Math.min(+s.secMonthly||0,s.secTarget?(+s.secTarget-bal.sec):Infinity)));
+    const gross=r2(earned+extraAmt+otAmt+bonus),aA=r2(Math.max(0,bal.adv)),aL=r2(Math.max(0,Math.min(+s.loanInst||0,bal.loan))),aS=r2(Math.max(0,Math.min(+s.secPct>0?gross*(+s.secPct)/100:(+s.secMonthly||0),s.secTarget?(+s.secTarget-bal.sec):Infinity)));
     const adv=dv('adv',aA),loan=dv('loan',aL),sec=dv('sec',aS),secRet=+r.secRet||0,via=r.via||p.via||'cash';
     const fine=+r.fine||0,other=+r.other||0,eobi=r.eobi!=null?+r.eobi:(p.posted?0:r2(+s.eobi||0));
-    const gross=r2(earned+extraAmt+otAmt+bonus),ded=r2(adv+loan+sec+fine+other+eobi),net=r2(gross-ded+secRet),aE=p.posted?0:r2(+s.eobi||0);
+    const ded=r2(adv+loan+sec+fine+other+eobi),net=r2(gross-ded+secRet),aE=p.posted?0:r2(+s.eobi||0);
     rows.push({s,eobi,tk:{loan:mb.given.loan,adv:mb.given.adv,sec:r2(mb.given.secIn-mb.given.secOut)},basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,secRet,via,man:{eobi:r.eobi!=null,loan:r.loan!=null,adv:r.adv!=null,sec:r.sec!=null},auto:{eobi:aE,loan:aL,adv:aA,sec:aS},fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
       after:{adv:r2(bal.adv-adv),loan:r2(bal.loan-loan),sec:r2(bal.sec+sec-secRet)}});
   });
@@ -1900,6 +1902,7 @@ function txns(){
     T.push({d,type:k,ref:k+':'+id,desc:h.name+(nt?' · '+nt:''),amt:+v,lines:k==='i'?[{a:m,dr:+v,cr:0},{a,dr:0,cr:+v}]:[{a,dr:+v,cr:0},{a:m,dr:0,cr:+v}]});
   }
   for(const j of Object.values(J)){const ls=(j.lines||[]).filter(l=>l.a&&(+l.dr||+l.cr)).map(l=>({a:l.a,dr:+l.dr||0,cr:+l.cr||0}));if(ls.length)T.push({d:j.date,type:'jv',ref:j.id,no:j.no,desc:j.narr||'',amt:r2(ls.reduce((t,l)=>t+l.dr,0)),lines:ls})}
+  for(const s of Object.values(ST)){const a=+s.openSec;if(a>0)T.push({d:(s.join&&s.join>C.start)?s.join:C.start,type:'adv',ref:'opensec:'+s.id,desc:`Opening security held – ${s.name}`,amt:a,lines:[{a:'retained',dr:a,cr:0},{a:'sec_dep',dr:0,cr:a}]})}
   for(const v of Object.values(AV)){const a=+v.amount;if(!a)continue;const k=v.kind||'adv',via=v.via||'cash';const L={adv:[{a:'adv_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],loan:[{a:'loan_staff',dr:a,cr:0},{a:via,dr:0,cr:a}],secin:[{a:via,dr:a,cr:0},{a:'sec_dep',dr:0,cr:a}],secref:[{a:'sec_dep',dr:a,cr:0},{a:via,dr:0,cr:a}]}[k];if(L)T.push({d:v.date,type:'adv',ref:v.id,desc:`${SK_L[k]} – ${staffName(v.staff)}${v.note?' · '+v.note:''}`,amt:a,lines:L})}
   for(const[ym,p]of Object.entries(PR)){if(!p.posted)continue;const c=prCalc(ym);const exp=r2(c.gross-c.other);if(!exp)continue;const ls=[{a:'salexp',dr:exp,cr:0}];if(c.secRet)ls.push({a:'sec_dep',dr:c.secRet,cr:0});[['adv_staff',c.adv],['loan_staff',c.loan],['sec_dep',c.sec],['eobi_pay',c.eobi],['fineinc',c.fine],...Object.entries(c.byVia)].forEach(([a,v])=>{if(v)ls.push({a,dr:0,cr:v})});T.push({d:monthEnd(ym),type:'pay',ref:ym,no:'PAY-'+ym,desc:'Salaries '+ymName(ym),amt:exp,lines:ls})}
   for(const c of Object.values(CL)){const df=r2(+c.diff||0);if(c.post&&df)T.push({d:c.date,type:'close',ref:c.date,desc:df<0?'Cash short on day close':'Cash excess on day close',amt:Math.abs(df),lines:df<0?[{a:'cashdiff',dr:-df,cr:0},{a:'cash',dr:0,cr:-df}]:[{a:'cash',dr:df,cr:0},{a:'cashdiff',dr:0,cr:df}]})}
@@ -2272,7 +2275,7 @@ function renderEmp(){
   $('empT').tBodies[0].innerHTML=list.map(s=>{const b=staffBal(s.id);return `<tr${s.status==='left'||s.off?' class="empty"':''}><td>${esc(s.code||'')}</td><td class="l"><b>${esc(s.name)}</b>${s.father?`<span class="pdays">s/o ${esc(s.father)}</span>`:''}${s.cnic?`<span class="pdays">CNIC ${esc(s.cnic)}</span>`:''}</td><td class="l">${esc(s.des||'')}</td><td class="l">${esc(s.dept||'')}</td><td class="l">${esc(s.phone||'')}</td><td>${money(s.salary)}</td><td>${s.join?esc(shortDate(s.join)):''}${s.status==='left'?`<span class="pdays">Left ${s.left?esc(shortDate(s.left)):''}</span>`:''}</td><td class="l"><span class="bals">${b.adv?`<span>Adv ${money(b.adv)}</span>`:''}${b.loan?`<span>Loan ${money(b.loan)}</span>`:''}${b.sec?`<span>Security ${money(b.sec)}</span>`:''}${astPend(s.id).length?`<span class="astp">Assets ${astPend(s.id).length} · Rs ${money(astPend(s.id).reduce((t,a)=>t+(+a.value||0),0))}</span>`:''}</span></td><td><button data-emped="${esc(s.id)}"${ad?'':' disabled'}>Edit</button> <button data-empas="${esc(s.id)}">Assets${astAll(s.id).length?' ('+astAll(s.id).length+')':''}</button> <button data-empst="${esc(s.id)}">Statement</button>${payOk()?` <button data-empdel="${esc(s.id)}" class="danger">Delete</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Abhi koi employee nahi — "+ Naya employee" dabayein.</td></tr>';
   $('empNew').disabled=!ad;$('empXlPick').disabled=!ad;
 }
-const EMP_NUM=['salary','otRate','eobi','loanInst','secMonthly','secTarget','openAdv','openLoan','openSec'];
+const EMP_NUM=['salary','otRate','eobi','loanInst','secPct','secMonthly','secTarget','openAdv','openLoan','openSec'];
 function openEmp(id){
   empEdit=id||null;const s=id?ST[id]:{status:'active',join:todayISO()};const f=$('empF');if(!f.dataset.gt){f.dataset.gt=1;f.elements.gender.addEventListener('change',empSyncTitle)}
   $('empTitle').textContent=id?'Edit · '+s.name:'Naya employee';$('empMsg').textContent='';{const b=$('empDel');b.hidden=!(id&&payOk());delete b.dataset.c;b.textContent='Delete employee'}
@@ -2332,6 +2335,8 @@ function saveEmp(e){
   if(doc.status==='left'&&astPend(id).length)setTimeout(()=>toast?.(`${astPend(id).length} hospital asset(s) not returned yet — final settlement is blocked until they are returned`,'bad'),600);
 }
 function renderLoans(){
+  {const T0=txns();let cr=0,dr=0;T0.forEach(t=>t.lines.forEach(l=>{if(l.a==='sec_dep'){cr+=l.cr;dr+=l.dr}}));const held=Object.values(ST).reduce((t,s)=>t+staffBal(s.id).sec,0),a=acc('sec_dep');
+   const el=$('secAcc');if(el)el.innerHTML=`<b>${esc(a.code)} · ${esc(a.name)}</b> (liability account, always active): deposits ${money(cr)} − returned ${money(dr)} = <b>${money(r2(cr-dr+(+a.ob||0)))}</b> in the ledger · employees' security held: <b>${money(r2(held))}</b>${Math.abs(r2(cr-dr+(+a.ob||0))-r2(held))>0.5?' · <span class="neg">does not match: check the account opening balance</span>':' · matches'}`}
   const act=Object.values(ST).filter(s=>!s.off&&s.status!=='left').sort((a,b)=>a.name.localeCompare(b.name));
   const cur=$('avStaff').value;$('avStaff').innerHTML=act.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(cur)$('avStaff').value=cur;
   const via=$('avVia').value||'cash';$('avVia').innerHTML=accOptions(via,moneyAccs);if(!$('avDate').value)$('avDate').value=todayISO();
