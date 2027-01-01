@@ -707,7 +707,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     <div id="prNote"></div>
 
     <div data-pp="sheet">
-      <div class="prbar"><button type="button" id="prAuto" title="Clear all manual loan / advance / security / EOBI entries and use the automatic amounts">Reset deductions to auto</button><button type="button" id="prViaAll" title="Pay every employee from the default account chosen above">Use default pay account for all</button><span class="hint">Grey numbers are automatic. Type an amount to enter it by hand (blue). Clear the box to go back to auto.</span></div>
+      <div class="prbar"><span id="prStat" class="pill draft"></span><button type="button" class="primary" id="prPostTop">Post salary</button><button type="button" id="prUnpostTop" hidden>Unpost salary</button><button type="button" id="prAuto" title="Clear all manual loan / advance / security / EOBI entries and use the automatic amounts">Reset deductions to auto</button><button type="button" id="prViaAll" title="Pay every employee from the default account chosen above">Use default pay account for all</button><span class="hint">Grey numbers are automatic. Type an amount to enter it by hand (blue). Clear the box to go back to auto.</span></div>
       <div class="prtools"><div class="prsum" id="prSum"></div><input id="prQ" type="search" placeholder="Search employee, code, designation" aria-label="Search employees in salary sheet"></div>
       <div class="scroll prscroll"><table id="prT"><thead>
         <tr class="g1"><th rowspan="2" class="l">Employee</th><th colspan="8" class="ge">Earnings</th><th rowspan="2" class="gd">EOBI<br>deduct</th><th colspan="3" class="gl">Loan</th><th colspan="3" class="ga">Advance</th><th colspan="4" class="gs">Security</th><th rowspan="2" class="gd">Fine</th><th rowspan="2" class="gd">Other</th><th rowspan="2" class="gd">Total<br>deductions</th><th rowspan="2" class="gn">Net pay</th><th rowspan="2" class="gn">Paid from</th></tr>
@@ -1600,6 +1600,9 @@ if(document.body)boot();else document.addEventListener('DOMContentLoaded',boot);
 </script><!--/i18n-->
 <script type="module" src="/src/main.js"></script>
 <style id="prSheetCss2">
+#prStat{align-self:center;padding:4px 12px;border-radius:999px;font-weight:700;font-size:12.5px}
+#prStat.ok{background:color-mix(in srgb,var(--g) 22%,transparent);color:#047857}
+#prStat.draft{background:color-mix(in srgb,var(--warn) 25%,transparent);color:#92400e}
 #prT{font-size:12.5px}
 #prT td,#prT th{padding:3px 5px;vertical-align:middle}
 #prT td.nm{min-width:150px;max-width:190px}

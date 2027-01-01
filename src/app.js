@@ -634,6 +634,7 @@ function renderPrSheet(c){
   $('prT').tFoot.innerHTML=`<tr><td>Total (${c.rows.length})</td><td>${money(c.basic)}</td><td></td><td>${money(c.earned)}</td><td>${money(c.extraAmt)}</td><td>${c.otHours||''}</td><td>${money(c.otAmt)}</td><td>${money(c.bonus)}</td><td>${money(c.gross)}</td><td>${money(c.eobi)}</td><td>${S(r=>r.tk.loan)}</td><td>${money(c.loan)}</td><td>${S(r=>r.after.loan)}</td><td>${S(r=>r.tk.adv)}</td><td>${money(c.adv)}</td><td>${S(r=>r.after.adv)}</td><td>${S(r=>r.tk.sec)}</td><td>${money(c.sec)}</td><td>${money(c.secRet)}</td><td>${S(r=>r.after.sec)}</td><td>${money(c.fine)}</td><td>${money(c.other)}</td><td>${money(c.ded)}</td><td>${money(c.net)}</td><td></td></tr>`;
   $('prPost').textContent=posted?'Unpost (edit)':'Post payroll';$('prPost').disabled=!payOk()||!ready||isLocked(monthEnd(prYm));
   $('prAuto').disabled=!ed;$('prViaAll').disabled=!ed;
+  {const can=payOk()&&ready&&!isLocked(monthEnd(prYm));$('prPostTop').hidden=posted;$('prUnpostTop').hidden=!posted;$('prPostTop').disabled=$('prUnpostTop').disabled=!can;$('prStat').className='pill '+(posted?'ok':'draft');$('prStat').textContent=posted?'Salary posted':'Draft (not posted)'}
 }
 const balTip=(o,g)=>`pichla ${money(o)}${g?(g>0?' + ':' − ')+money(Math.abs(g)):''}`;
 function renderAtt(c){
@@ -2104,6 +2105,8 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
   delete $('prPost').dataset.c;
   const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,...(r.paidManual?{paidDays:r.paidDays}:{}),extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,secRet:r.secRet,via:r.via,fine:r.fine,other:r.other,eobi:r.eobi,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
   PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted,cap30:p.cap30||(!p.posted?1:0)};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
+$('prPostTop').onclick=()=>$('prPost').onclick();
+$('prUnpostTop').onclick=()=>$('prPost').onclick();
 $('prAuto').onclick=()=>{const b=$('prAuto');if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent='Click again to confirm';setTimeout(()=>{if(b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},4000);return}delete b.dataset.c;b.textContent=b.dataset.t;const p=PR[prYm];if(!p||p.posted)return;const rows={};for(const[k,r]of Object.entries(p.rows||{})){const n={...r};['eobi','loan','adv','sec'].forEach(f=>delete n[f]);rows[k]=n}PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()};
 $('prViaAll').onclick=()=>{const p=PR[prYm];if(!p||p.posted)return;const rows={};for(const[k,r]of Object.entries(p.rows||{})){const n={...r};delete n.via;rows[k]=n}PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()};
 $('prQ').addEventListener('input',()=>{if(prTab==='sheet')renderPayroll()});$('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
