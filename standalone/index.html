@@ -731,7 +731,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     </div>
 
     <div data-pp="emp" hidden>
-      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empXlPick">Excel upload</button><button type="button" id="empRecode" title="Change codes like QMC-001 to EMP-001">Codes QMC- → EMP-</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
+      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empOtAuto" title="Clear every saved OT rate so overtime = basic ÷ days in month ÷ 8 (x1)">OT rate → auto (x1)</button><button type="button" id="empXlPick">Excel upload</button><button type="button" id="empRecode" title="Change codes like QMC-001 to EMP-001">Codes QMC- → EMP-</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
       <div id="empXlBox" hidden></div>
       <div class="scroll"><table id="empT"><thead><tr><th>Code</th><th class="l">Name</th><th class="l">Designation</th><th class="l">Department</th><th class="l">Phone</th><th>Basic</th><th>Joined</th><th class="l">Balances</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -2306,6 +2306,16 @@ function empRecode(){
   list.forEach(s=>{const nc=String(s.code).trim().replace(/^QMC-/i,'EMP-');if(taken.has(nc.toUpperCase())){skip.push(s.code);return}taken.add(nc.toUpperCase());const d={...s,code:nc};ST[s.id]=d;write('staff/'+s.id,d);n++});
   audit('Employee codes changed',`${n} code(s) QMC- to EMP-`);bump();renderPayroll();
   toast?.(`${n} employee code(s) changed to EMP-…${skip.length?` · skipped (EMP code already exists): ${skip.join(', ')}`:''}`,skip.length?'bad':'good');
+}
+function empOtAuto(){
+  const b=$('empOtAuto');if(!empOk()||!ready)return;
+  const list=Object.values(ST).filter(s=>+s.otRate>0);
+  if(!list.length){toast?.('No employee has a saved OT rate. All use basic ÷ days ÷ 8.','good');return}
+  if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent=`Confirm: clear OT rate of ${list.length} employee(s)`;setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},5000);return}
+  delete b.dataset.c;b.textContent=b.dataset.t;
+  list.forEach(s=>{const d={...s};delete d.otRate;ST[s.id]=d;write('staff/'+s.id,d)});
+  audit('OT rates reset',`${list.length} employee(s): OT rate now basic ÷ days in month ÷ 8 (x1)`);bump();renderPayroll();
+  toast?.(`OT rate cleared for ${list.length} employee(s). Now basic ÷ days ÷ 8 (x1).`,'good');
 }
 function nextEmpCode(){
   let best=null;
@@ -4058,6 +4068,7 @@ $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlAp
 
 $('astX').onclick=()=>{$('astDlg').hidden=true};$('astF').addEventListener('submit',astAdd);$('astT').addEventListener('click',astClick);$('astRCond').onchange=astRetCond;$('astROk').onclick=astRetDo;$('astRNo').onclick=()=>{astRetId=null;$('astRet').hidden=true};
 $('empRecode').onclick=empRecode;
+$('empOtAuto').onclick=empOtAuto;
 $('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});

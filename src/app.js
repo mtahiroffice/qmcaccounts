@@ -725,6 +725,16 @@ function empRecode(){
   audit('Employee codes changed',`${n} code(s) QMC- to EMP-`);bump();renderPayroll();
   toast?.(`${n} employee code(s) changed to EMP-…${skip.length?` · skipped (EMP code already exists): ${skip.join(', ')}`:''}`,skip.length?'bad':'good');
 }
+function empOtAuto(){
+  const b=$('empOtAuto');if(!empOk()||!ready)return;
+  const list=Object.values(ST).filter(s=>+s.otRate>0);
+  if(!list.length){toast?.('No employee has a saved OT rate. All use basic ÷ days ÷ 8.','good');return}
+  if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent=`Confirm: clear OT rate of ${list.length} employee(s)`;setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},5000);return}
+  delete b.dataset.c;b.textContent=b.dataset.t;
+  list.forEach(s=>{const d={...s};delete d.otRate;ST[s.id]=d;write('staff/'+s.id,d)});
+  audit('OT rates reset',`${list.length} employee(s): OT rate now basic ÷ days in month ÷ 8 (x1)`);bump();renderPayroll();
+  toast?.(`OT rate cleared for ${list.length} employee(s). Now basic ÷ days ÷ 8 (x1).`,'good');
+}
 function nextEmpCode(){
   let best=null;
   Object.values(ST).forEach(s=>{const m=/^(.*?)(\d+)$/.exec(String(s.code||'').trim());if(!m)return;const n=parseInt(m[2],10);if(!best||n>best.n)best={p:m[1],n,w:m[2].length}});
@@ -2475,6 +2485,7 @@ $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlAp
 
 $('astX').onclick=()=>{$('astDlg').hidden=true};$('astF').addEventListener('submit',astAdd);$('astT').addEventListener('click',astClick);$('astRCond').onchange=astRetCond;$('astROk').onclick=astRetDo;$('astRNo').onclick=()=>{astRetId=null;$('astRet').hidden=true};
 $('empRecode').onclick=empRecode;
+$('empOtAuto').onclick=empOtAuto;
 $('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});
