@@ -677,6 +677,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
 .ac.A{background:color-mix(in srgb,var(--red) 25%,transparent);border-color:transparent}
 .ac.L{background:color-mix(in srgb,var(--s1) 22%,transparent);border-color:transparent}
 .ac.H{background:color-mix(in srgb,var(--warn) 25%,transparent);border-color:transparent}
+.ac.S{background:color-mix(in srgb,var(--warn) 18%,transparent);border-color:transparent}
+.ac.T,.ac.E{background:color-mix(in srgb,var(--warn) 10%,transparent);border-color:transparent}
 .ac.O{background:var(--mist);color:var(--mute);border-color:transparent}
 .ac.X{background:color-mix(in srgb,var(--s2) 28%,transparent);border-color:transparent}
 .akey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:6px 0 10px;align-items:center}
@@ -722,7 +724,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     </div>
 
     <div data-pp="att" hidden>
-      <div class="akey"><span>Cell par click karein ya type karein:</span><span><b class="ac P">P</b> Present</span><span><b class="ac A">A</b> Absent</span><span><b class="ac L">L</b> Paid leave</span><span><b class="ac H">H</b> Half day</span><span><b class="ac O">O</b> Off / holiday (paid)</span><span><b class="ac X">X</b> Extra day (off par kaam)</span><span>· Del = khali</span></div>
+      <div class="akey"><span>Cell par click karein ya type karein:</span><span><b class="ac P">P</b> Present</span><span><b class="ac A">A</b> Absent</span><span><b class="ac L">L</b> Paid leave</span><span><b class="ac H">H</b> Half day</span><span><b class="ac S">S</b> Short leave</span><span><b class="ac T">T</b> Late coming</span><span><b class="ac E">E</b> Early left</span><span><b class="ac O">O</b> Off / holiday (paid)</span><span><b class="ac X">X</b> Extra day (off par kaam)</span><span>· Del = khali</span></div>
+      <div class="note info" style="margin-bottom:8px"><b>Leave rules</b> — Half day / Short leave cut ½ day each (2 = 1 full day). Every 2 Late coming / Early left = 1 short leave (½ day). <label style="display:inline-flex;gap:6px;margin-left:10px"><input type="checkbox" id="ruleLate"> Count 2 late / early as 1 short leave</label> <label style="display:inline-flex;gap:6px;margin-left:10px"><input type="checkbox" id="ruleSand"> Sandwich rule: Saturday + Monday leave (A or L) = Sunday also leave</label></div>
       <div class="foot" style="margin-bottom:10px"><button id="attFill">Khali din: Present (Sunday = Off)</button><span class="hint" id="attMsg"></span></div>
       <div class="scroll"><table id="attT"></table></div>
     </div>
