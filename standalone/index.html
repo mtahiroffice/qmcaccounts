@@ -1880,13 +1880,13 @@ function staffMonth(sid,ym){
   return{open:o,given:g,avail:{adv:r2(o.adv+g.adv),loan:r2(o.loan+g.loan),sec:r2(o.sec+g.secIn-g.secOut)}};
 }
 function prCalc(ym){
-  const p=PR[ym]||{rows:{},att:{}};const dim=days(ym).length,me=monthEnd(ym),rows=[];
+  const p=PR[ym]||{rows:{},att:{}};const dim=days(ym).length,me=monthEnd(ym),rows=[],D=(p.posted&&!p.cap30)?dim:Math.min(dim,30);
   const inMonth=s=>!s.off&&(!s.join||s.join<=me)&&(!s.left||s.left>=ym+'-01');
   Object.values(ST).filter(s=>inMonth(s)||p.rows?.[s.id]).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true})||a.name.localeCompare(b.name)).forEach(s=>{
-    const r=p.rows?.[s.id]||{};const basic=r.basic!=null?+r.basic:+s.salary||0,perDay=basic/dim;
+    const r=p.rows?.[s.id]||{};const basic=r.basic!=null?+r.basic:+s.salary||0,perDay=basic/D;
     const att=p.att?.[s.id];let cnt=attCounts(att,dim),paidDays,earned,legacy=false,lv={halfCut:0,lateN:0,lateShort:0,sand:0};
     if(!att&&r.absent!=null){legacy=true;paidDays=dim-(+r.absent||0);earned=r2(basic-basic/30*(+r.absent||0))}
-    else{const ap=attPay(att,dim,ym);lv=ap;paidDays=ap.paid;earned=r2(perDay*paidDays)}
+    else{const ap=attPay(att,dim,ym);lv=ap;paidDays=Math.min(ap.paid,D);earned=r2(perDay*paidDays)}
     const paidManual=r.paidDays!=null;if(paidManual){paidDays=+r.paidDays||0;earned=r2(perDay*paidDays);legacy=false}
     const extraDays=r.extraDays!=null?+r.extraDays:(legacy?0:cnt.X),extraAmt=r2(perDay*extraDays);
     const otRate=r.otRate!=null?+r.otRate:(+s.otRate||r2(perDay/8)),otHours=+r.otHours||0;
@@ -1897,7 +1897,7 @@ function prCalc(ym){
     const adv=dv('adv',aA),loan=dv('loan',aL),sec=dv('sec',aS),secRet=+r.secRet||0,via=r.via||p.via||'cash';
     const fine=+r.fine||0,other=+r.other||0,eobi=r.eobi!=null?+r.eobi:(p.posted?0:r2(+s.eobi||0));
     const ded=r2(adv+loan+sec+fine+other+eobi),net=r2(gross-ded+secRet),aE=p.posted?0:r2(+s.eobi||0);
-    rows.push({lv,s,eobi,tk:{loan:mb.given.loan,adv:mb.given.adv,sec:r2(mb.given.secIn-mb.given.secOut)},basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,secRet,via,man:{eobi:r.eobi!=null,loan:r.loan!=null,adv:r.adv!=null,sec:r.sec!=null},auto:{eobi:aE,loan:aL,adv:aA,sec:aS},fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim,
+    rows.push({lv,s,eobi,tk:{loan:mb.given.loan,adv:mb.given.adv,sec:r2(mb.given.secIn-mb.given.secOut)},basic,perDay,cnt,paidDays,earned,extraDays,extraAmt,otHours,otRate,otAmt,bonus,adv,loan,sec,secRet,via,man:{eobi:r.eobi!=null,loan:r.loan!=null,adv:r.adv!=null,sec:r.sec!=null},auto:{eobi:aE,loan:aL,adv:aA,sec:aS},fine,other,gross,ded,net,bal,mb,legacy,paidManual,extraManual:r.extraDays!=null,unmarked:legacy?0:cnt.blank,dim:D,
       after:{adv:r2(bal.adv-adv),loan:r2(bal.loan-loan),sec:r2(bal.sec+sec-secRet)}});
   });
   const t=k=>r2(rows.reduce((x,r)=>x+(+r[k]||0),0));
@@ -2407,7 +2407,7 @@ function renderStmt(){
   const tr=stmtTable(d);
   $('stT').tBodies[0].innerHTML=tr.map(x=>`<tr${x.bf?' style="font-weight:700;background:var(--mist)"':''}><td>${x.d?esc(shortDate(x.d)):''}</td><td class="l">${esc(x.type||'')}</td><td class="l">${esc(x.t)}</td><td>${x.gross?money(x.gross):''}</td><td>${x.ded?money(x.ded):''}</td><td>${x.net?money(x.net):''}</td><td>${money(x.A)}</td><td>${money(x.L)}</td><td>${money(x.S)}</td></tr>`).join('')+(d.rows.length?`<tr style="font-weight:700"><td></td><td></td><td class="l">Total for period · closing balance</td><td>${money(T.gross)}</td><td>${money(T.ded)}</td><td>${money(T.net)}</td><td>${money(d.close.A)}</td><td>${money(d.close.L)}</td><td>${money(d.close.S)}</td></tr>`:`<tr><td colspan="9" class="empty">No transactions in this period.</td></tr>`);
 }
-function savePayroll(){const p=PR[prYm]||{ym:prYm,rows:{}};write('payroll/'+prYm,{ym:prYm,rows:p.rows||{},att:p.att||{},via:p.via||'cash',posted:!!p.posted,t:Date.now()})}
+function savePayroll(){const p=PR[prYm]||{ym:prYm,rows:{}};write('payroll/'+prYm,{ym:prYm,rows:p.rows||{},att:p.att||{},via:p.via||'cash',posted:!!p.posted,cap30:p.cap30?1:0,t:Date.now()})}
 
 /* ---------- periods & reports ---------- */
 const P={from:'',to:''};
@@ -3686,7 +3686,7 @@ $('prPost').onclick=()=>{const p=PR[prYm]||{ym:prYm,rows:{},att:{}};const c=prCa
   }
   delete $('prPost').dataset.c;
   const rows={};c.rows.forEach(r=>{rows[r.s.id]={basic:r.basic,...(r.paidManual?{paidDays:r.paidDays}:{}),extraDays:r.extraDays,otHours:r.otHours,otRate:r.otRate,bonus:r.bonus,adv:r.adv,loan:r.loan,sec:r.sec,secRet:r.secRet,via:r.via,fine:r.fine,other:r.other,eobi:r.eobi,...(r.legacy?{absent:p.rows?.[r.s.id]?.absent??0,ot:r.otAmt}:{})}});
-  PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
+  PR[prYm]={...p,rows,via:$('prVia').value||'cash',posted:!p.posted,cap30:p.cap30||(!p.posted?1:0)};savePayroll();audit(p.posted?'Payroll unposted':'Payroll posted',`${ymName(prYm)} · gross ${money(c.gross)} · net ${money(c.net)}`);msg(p.posted?'Unposted — ab badlaav kar sakte hain.':'Posted ✓');renderAll()};
 $('prAuto').onclick=()=>{const b=$('prAuto');if(!b.dataset.c){b.dataset.c=1;b.dataset.t=b.textContent;b.textContent='Click again to confirm';setTimeout(()=>{if(b.dataset.c){delete b.dataset.c;b.textContent=b.dataset.t}},4000);return}delete b.dataset.c;b.textContent=b.dataset.t;const p=PR[prYm];if(!p||p.posted)return;const rows={};for(const[k,r]of Object.entries(p.rows||{})){const n={...r};['eobi','loan','adv','sec'].forEach(f=>delete n[f]);rows[k]=n}PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()};
 $('prViaAll').onclick=()=>{const p=PR[prYm];if(!p||p.posted)return;const rows={};for(const[k,r]of Object.entries(p.rows||{})){const n={...r};delete n.via;rows[k]=n}PR[prYm]={...p,rows};savePayroll();bump();renderPayroll()};
 $('prQ').addEventListener('input',()=>{if(prTab==='sheet')renderPayroll()});$('prSheet').onclick=()=>pdfSalary(false);$('prSlips').onclick=()=>pdfSalary(true);$('stPdf').onclick=pdfStmt;
