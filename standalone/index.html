@@ -731,7 +731,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     </div>
 
     <div data-pp="emp" hidden>
-      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empOtAuto" title="Clear every saved OT rate so overtime = basic ÷ days in month ÷ 8 (x1)">OT rate → auto (x1)</button><button type="button" id="empXlPick">Excel upload</button><button type="button" id="empRecode" title="Change codes like QMC-001 to EMP-001">Codes QMC- → EMP-</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
+      <div id="dcBox" class="note" hidden style="margin-bottom:10px"></div>
+      <div class="foot" style="margin-bottom:10px"><button class="primary" id="empNew">+ Naya employee</button><button type="button" id="empXl">Excel download</button><button type="button" id="empOtAuto" title="Clear every saved OT rate so overtime = basic ÷ days in month ÷ 8 (x1)">OT rate → auto (x1)</button><button type="button" id="empCheck">Check all entries</button><button type="button" id="empXlPick">Excel upload</button><button type="button" id="empRecode" title="Change codes like QMC-001 to EMP-001">Codes QMC- → EMP-</button><input type="file" id="empXlFile" accept=".xlsx,.xls,.csv" hidden><label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="empShowLeft" style="min-height:auto;width:18px;height:18px"> Chhor jane wale bhi dikhayein</label></div>
       <div id="empXlBox" hidden></div>
       <div class="scroll"><table id="empT"><thead><tr><th>Code</th><th class="l">Name</th><th class="l">Designation</th><th class="l">Department</th><th class="l">Phone</th><th>Basic</th><th>Joined</th><th class="l">Balances</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -2309,6 +2310,69 @@ function empRecode(){
   audit('Employee codes changed',`${n} code(s) QMC- to EMP-`);bump();renderPayroll();
   toast?.(`${n} employee code(s) changed to EMP-…${skip.length?` · skipped (EMP code already exists): ${skip.join(', ')}`:''}`,skip.length?'bad':'good');
 }
+
+/* ---- Data check: scans every employee and payroll entry ---- */
+function dataCheck(){
+  const L=[],add=(sev,s,msg,fix)=>L.push({sev,sid:s?.id,who:s?((s.code?s.code+' · ':'')+s.name):'General',msg,fix});
+  const act=Object.values(ST).filter(s=>!s.off),td=todayISO();
+  const norm=v=>String(v||'').trim().replace(/\s+/g,' ');
+  const dig=v=>String(v||'').replace(/\D/g,'');
+  const cnt=(f)=>{const m={};act.forEach(s=>{const k=f(s);if(k)(m[k]=m[k]||[]).push(s)});return m};
+  const dupC=cnt(s=>norm(s.code).toUpperCase()),dupI=cnt(s=>dig(s.cnic).length===13?dig(s.cnic):''),dupN=cnt(s=>s.name?(norm(s.name)+'|'+norm(s.father)).toUpperCase():'');
+  act.forEach(s=>{
+    if(!norm(s.name))add('err',s,'Name is empty');
+    else if(s.name!==norm(s.name)||s.name===s.name.toLowerCase()&&/[a-z]/.test(s.name))add('warn',s,`Name has extra spaces or all lowercase: "${s.name}"`,'name');
+    if(!(+s.salary>0))add('err',s,'Basic salary is zero or missing');
+    if(!norm(s.code))add('err',s,'Employee code is missing');
+    else{if(dupC[norm(s.code).toUpperCase()].length>1)add('err',s,`Employee code ${s.code} is used by ${dupC[norm(s.code).toUpperCase()].length} employees`);
+      if(s.code!==norm(s.code).toUpperCase())add('warn',s,`Code "${s.code}" is not upper case / has spaces`,'code')}
+    if(s.cnic){if(dig(s.cnic).length!==13)add('err',s,`CNIC "${s.cnic}" is not 13 digits`);else if(dupI[dig(s.cnic)].length>1)add('err',s,`CNIC ${s.cnic} is used by ${dupI[dig(s.cnic)].length} employees`)}
+    else add('warn',s,'CNIC is missing');
+    if(s.phone&&(dig(s.phone).length<10||dig(s.phone).length>13))add('warn',s,`Phone "${s.phone}" looks wrong`);
+    if(s.name&&s.father&&dupN[(norm(s.name)+'|'+norm(s.father)).toUpperCase()]?.length>1)add('err',s,'Same name and father name appears twice (duplicate employee?)');
+    if(!s.join)add('warn',s,'Joining date is missing');else if(s.join>td)add('warn',s,`Joining date ${s.join} is in the future`);
+    if(s.status==='left'&&!s.left)add('err',s,'Status is Left but leaving date is empty');
+    if(s.left&&s.join&&s.left<s.join)add('err',s,`Leaving date ${s.left} is before joining date ${s.join}`);
+    if(s.status!=='left'&&s.left)add('warn',s,'Has a leaving date but status is not Left');
+    if(s.gender==='Male'&&/^(Miss|Mrs\.|Ms\.)$/.test(s.title||''))add('err',s,`Gender Male but title "${s.title}"`);
+    if(s.gender==='Female'&&s.title==='Mr.')add('err',s,'Gender Female but title "Mr."');
+    if(s.gender==='Male'&&!s.title)add('warn',s,'Title is missing (Male → Mr.)','title');
+    if(!s.gender)add('warn',s,'Gender is not set');
+    if(+s.otRate>0)add('warn',s,`Fixed OT rate ${money(s.otRate)}/hr is saved (automatic would be ${money(r2((+s.salary||0)/30/8))}/hr)`,'otrate');
+    ['openAdv','openLoan','openSec','eobi','loanInst','secMonthly','secTarget','secPct'].forEach(k=>{if(s[k]!=null&&+s[k]<0)add('err',s,`${k} is negative`)});
+    if(+s.secPct>100)add('err',s,'Security % is above 100');
+    if(+s.eobi>+s.salary)add('err',s,'EOBI is more than the salary');
+    const b=staffBal(s.id);
+    if(b.adv<-0.5)add('err',s,`Advance balance is negative (${money(b.adv)}): more recovered than given`);
+    if(b.loan<-0.5)add('err',s,`Loan balance is negative (${money(b.loan)}): more recovered than given`);
+    if(b.sec<-0.5)add('err',s,`Security held is negative (${money(b.sec)})`);
+    if(+s.secTarget>0&&b.sec>+s.secTarget+0.5)add('warn',s,`Security held ${money(b.sec)} is above its target ${money(s.secTarget)}`);
+    if(+s.loanInst>0&&b.loan>0&&+s.loanInst>b.loan+0.5)add('warn',s,`Loan installment ${money(s.loanInst)} is more than the loan balance ${money(b.loan)}`);
+    if(s.status==='left'&&(b.adv>0.5||b.loan>0.5))add('warn',s,`Left, but still owes advance ${money(Math.max(0,b.adv))} / loan ${money(Math.max(0,b.loan))}`);
+    (s.assets||[]).forEach(a=>{if(!norm(a.item||a.prod))add('warn',s,'An asset row has no product name');if(a.ret&&a.issued&&a.ret<a.issued)add('err',s,`Asset "${a.item}" returned before it was issued`)});
+  });
+  Object.values(AV).forEach(v=>{if(!ST[v.staff])add('err',null,`Advance/loan/security entry ${v.date||''} ${money(v.amount)} belongs to a deleted employee`);else if(!(+v.amount>0))add('err',ST[v.staff],`Entry of ${v.date||''} has zero or invalid amount`);else if(v.date&&v.date>td)add('warn',ST[v.staff],`Entry dated in the future (${v.date}, ${money(v.amount)})`)});
+  const c=prCalc(prYm);
+  if(!c.p.posted)c.rows.forEach(r=>{if(r.legacy)return;if(r.unmarked===r.dim&&!r.paidManual)add('warn',r.s,`Attendance not marked for ${ymName(prYm)}`);else if(r.unmarked>0&&!r.paidManual)add('warn',r.s,`${r.unmarked} day(s) not marked in ${ymName(prYm)}`);if(r.net<0)add('err',r.s,`Net pay is negative in ${ymName(prYm)} (${money(r.net)})`)});
+  Object.keys(PR).filter(ym=>PR[ym].posted&&ym!==prYm).sort().forEach(ym=>{prCalc(ym).rows.forEach(r=>{if(r.net<0)add('err',r.s,`Posted ${ymName(ym)}: net pay is negative (${money(r.net)})`);if(!ST[r.s.id])add('err',null,`Posted ${ymName(ym)} has a payroll row for a deleted employee`)})});
+  return L;
+}
+function dcFix(sid,kind){
+  const s=ST[sid];if(!s)return 0;const d={...s};
+  if(kind==='name')d.name=String(s.name).trim().replace(/\s+/g,' ').split(' ').map(w=>w===w.toLowerCase()||w===w.toUpperCase()?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w).join(' ');
+  else if(kind==='code')d.code=String(s.code).trim().replace(/\s+/g,'').toUpperCase();
+  else if(kind==='title')d.title='Mr.';
+  else if(kind==='otrate')delete d.otRate;
+  else return 0;
+  ST[sid]=d;write('staff/'+sid,d);return 1;
+}
+function renderCheck(){
+  const L=dataCheck(),box=$('dcBox'),err=L.filter(x=>x.sev==='err').length,warn=L.length-err,fixable=L.filter(x=>x.fix).length;
+  box.hidden=false;
+  box.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>Data check</b> · ${Object.values(ST).filter(s=>!s.off).length} employees · <span class="neg"><b>${err}</b> errors</span> · <b>${warn}</b> warnings${fixable?` <button type="button" id="dcAll" class="primary">Fix ${fixable} safe issue(s)</button>`:''} <button type="button" id="dcClose">Close</button></div>${L.length?`<div class="tw" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Level</th><th class="l">Employee</th><th class="l">Problem</th><th></th></tr></thead><tbody>${L.map((x,i)=>`<tr><td><b class="${x.sev==='err'?'neg':''}">${x.sev==='err'?'Error':'Warning'}</b></td><td class="l">${esc(x.who)}</td><td class="l">${esc(x.msg)}</td><td>${x.fix?`<button type="button" data-dcfix="${i}">Fix</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="hint">Errors and warnings without a Fix button need a decision by you: open the employee and correct it. "Safe" fixes only tidy spelling/format, set Mr. for Male, or clear a saved OT rate; nothing else is changed.</p>`:'<p>No problems found.</p>'}`;
+  box._L=L;
+}
+
 const inMonthSt=s=>!s.off&&!s.left;
 function empOtAuto(ev){
   const b=ev?.currentTarget||$('empOtAuto');if(!empOk()||!ready)return;
@@ -4075,6 +4139,11 @@ $('empXlBox').addEventListener('click',e=>{if(e.target.id==='empXlApply')empXlAp
 $('astX').onclick=()=>{$('astDlg').hidden=true};$('astF').addEventListener('submit',astAdd);$('astT').addEventListener('click',astClick);$('astRCond').onchange=astRetCond;$('astROk').onclick=astRetDo;$('astRNo').onclick=()=>{astRetId=null;$('astRet').hidden=true};
 $('empRecode').onclick=empRecode;
 $('empOtAuto').onclick=empOtAuto;
+$('empCheck').onclick=()=>renderCheck();
+$('dcBox').addEventListener('click',e=>{const t=e.target,box=$('dcBox');if(t.id==='dcClose'){box.hidden=true;return}
+  if(!empOk()||!ready){if(t.id==='dcAll'||t.dataset.dcfix)toast?.('You do not have permission to change employees','bad');return}
+  if(t.id==='dcAll'){let n=0;box._L.filter(x=>x.fix).forEach(x=>{n+=dcFix(x.sid,x.fix)});audit('Data check',`${n} safe fix(es) applied`);bump();renderPayroll();renderCheck();toast?.(`${n} issue(s) fixed`,'good')}
+  else if(t.dataset.dcfix){const x=box._L[+t.dataset.dcfix];if(x&&dcFix(x.sid,x.fix)){audit('Data check',`${x.who}: ${x.fix} fixed`);bump();renderPayroll();renderCheck()}}});
 $('empNew').onclick=()=>openEmp(null);$('empDel').onclick=()=>{if(empEdit)delEmp(empEdit,$('empDel'))};$('empX').onclick=$('empCancel').onclick=()=>{$('empDlg').hidden=true};
 $('empF').addEventListener('submit',saveEmp);
 $('empDlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('empDlg').hidden=true});
