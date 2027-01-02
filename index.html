@@ -558,8 +558,8 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
     <p class="keysHelp"><kbd>/</kbd> head search · <kbd>F9</kbd> calculator · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> pichla/agla din · <kbd>Esc</kbd> band</p>
   </div>
   <div class="wrap cols">
-    <div><div class="hd"><h2 style="color:var(--gd)">Income</h2><span class="tot num" id="incTot">0</span></div><ul class="lst" id="incList"></ul></div>
-    <div><div class="hd"><h2 style="color:var(--red)">Expenses</h2><span class="tot num" id="expTot">0</span></div><ul class="lst" id="expList"></ul></div>
+    <div><div class="hd"><h2 style="color:var(--gd)">Income</h2><span class="splits" id="incSplit"></span><span class="tot num" id="incTot">0</span></div><ul class="lst" id="incList"></ul></div>
+    <div><div class="hd"><h2 style="color:var(--red)">Expenses</h2><span class="splits" id="expSplit"></span><span class="tot num" id="expTot">0</span></div><ul class="lst" id="expList"></ul></div>
   </div>
   <div class="wrap foot">
     <button id="nextDayBtn">Next day ›</button>
@@ -1061,6 +1061,10 @@ td.dim,.dim{color:var(--mute)}
 @keyframes livePulse{70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
 @media (prefers-reduced-motion:reduce){.live.on i{animation:none}}
 @media (max-width:640px){.live b{display:none}.live{padding:0 8px}}
+.splits{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;margin-right:14px;align-self:center}
+.splits .sp{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--mist);color:var(--mute);white-space:nowrap}
+.splits .sp.c{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.splits .sp b{font-weight:800;margin-left:3px}
 .tb-lang{display:flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card)}
 .tb-lang button{min-height:calc(var(--ctl) - 2px);border:0;border-radius:0;box-shadow:none;padding:0 11px;font-size:var(--fs-sm);font-weight:700;background:transparent}
 .tb-lang button.on{background:var(--brand);color:var(--on-brand)}

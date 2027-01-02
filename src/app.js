@@ -461,6 +461,8 @@ function updateKpis(){
   $('k-cih').textContent=money(r.cih);$('k-ci').textContent=money(r.ci);$('k-oi').textContent=money(r.oi);
   $('k-ex').textContent=money(r.ae);$('k-cl').textContent=money(r.cl);
   $('incTot').textContent=money(r.ai);$('expTot').textContent=money(r.ae);
+  $('incSplit').innerHTML=`<span class="sp c">Cash in hand <b>${money(r.ci)}</b></span><span class="sp">Online / bank <b>${money(r.oi)}</b></span>`;
+  $('expSplit').innerHTML=`<span class="sp c">Cash in hand <b>${money(r.ce)}</b></span><span class="sp">Online / bank <b>${money(r.ae-r.ce)}</b></span>`;
   const banks=moneyList().filter(a=>a.id!=='cash');
   $('k-bank').textContent=banks.length?'Bank & wallets: '+money(banks.reduce((t,a)=>t+balTo(a.id,date),0)):'';
 }
