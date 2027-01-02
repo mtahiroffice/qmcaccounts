@@ -10,6 +10,13 @@ export class PollClient {
     this.subs = new Set();
     this.fetchToken = null;
     this.timer = null;
+    this.ok = false;
+    this.conn = new Set();
+  }
+  _ok(v) {
+    if (v === this.ok && this._told) return;
+    this.ok = v; this._told = true;
+    this.conn.forEach((f) => f({ isWebSocketConnected: v }));
   }
   _expSoon(t) {
     try {
@@ -67,6 +74,7 @@ export class PollClient {
       const r = await this._retry(() => this.h.query(s.ref, s.args));
       s.lastErr = "";
       s.fails = 0;
+      this._ok(true);
       const j = JSON.stringify(r === undefined ? null : r);
       if (!s.has || j !== s.last) { s.has = true; s.last = j; if (this.subs.has(s)) s.cb(r); }
     } catch (e) {
@@ -75,6 +83,7 @@ export class PollClient {
       const m = String(e && e.message || e);
       const transient = e instanceof TypeError || e instanceof SyntaxError || /\b(429|50\d)\b|timeout|failed to fetch|unexpected token|InvalidAuthHeader|token expired|could not validate token/i.test(m);
       s.fails = (s.fails || 0) + 1;
+      if (s.fails >= 2 && transient) this._ok(false);
       if (s.fails < (transient ? 6 : 2)) return;
       if (m !== s.lastErr) { s.lastErr = m; if (s.err && this.subs.has(s)) s.err(e); }
     } finally {
@@ -82,5 +91,9 @@ export class PollClient {
     }
   }
   kick() { this.subs.forEach((s) => this._one(s)); }
-  subscribeToConnectionState() { return () => {}; }
+  subscribeToConnectionState(f) {
+    this.conn.add(f);
+    if (this._told) f({ isWebSocketConnected: this.ok });
+    return () => this.conn.delete(f);
+  }
 }

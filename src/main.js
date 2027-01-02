@@ -79,8 +79,18 @@ const auth = new AuthClient({
   bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:300;max-width:92vw;padding:10px 16px;border-radius:12px;background:#92400e;color:#fff;font:600 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)";
   bar.textContent = "Server se rabta toot gaya — connection wapas aane par changes khud save ho jayenge. Is page ko band na karein.";
   document.body.append(bar);
+  let lt = 0;
+  const live = (on) => {
+    const b = document.getElementById("liveBadge");
+    if (!b) return;
+    clearTimeout(lt);
+    const set = (cls, txt, tip) => { b.className = "live " + cls; b.querySelector("b").textContent = txt; b.title = tip; };
+    if (on) set("on", "Live", viaProxy ? "Database connected (refreshes every few seconds)" : "Database connected: live sync");
+    else lt = setTimeout(() => set("off", "Offline", "Database not reachable: changes will save when the connection returns"), 3000);
+  };
   client.subscribeToConnectionState((st) => {
     clearTimeout(t);
+    live(!!st.isWebSocketConnected);
     if (st.isWebSocketConnected) { bar.hidden = true; return; }
     t = setTimeout(() => { bar.hidden = false; }, 8000);
   });
@@ -605,7 +615,25 @@ function extras(me) {
     }
     if (!meUnsub) {
       showGate("loading");
-      meUnsub = client.onUpdate(API.me, {}, (me) => boot(me), () => boot(null));
+      // Hand the live client the new session (it only asks for a token once), and read "me" only after the
+      // server has accepted it. Without this the first answer is "not signed in" and the page needs a refresh.
+      let nullT = 0;
+      const go = () => {
+        if (meUnsub) return;
+        meUnsub = client.onUpdate(
+          API.me,
+          {},
+          (me) => {
+            clearTimeout(nullT);
+            if (me || started) return boot(me);
+            nullT = setTimeout(() => boot(null), 6000);
+          },
+          () => boot(null)
+        );
+      };
+      client.setAuth(auth.fetchAccessToken, (ok) => { if (ok) go(); });
+      if (viaProxy) go();
+      else setTimeout(go, 3000);
     }
   };
   auth.subscribe(follow);
