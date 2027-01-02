@@ -438,10 +438,13 @@ function listHTML(k){
   if(!hs.length)return ar||'<li class="none">No entries yet</li>';
   const lk=isLocked(date)||!canWrite();
   const brs=E[date]?.dr||{},nts=E[date]?.nt||{},lns=E[date]?.ln||{};
-  return hs.map(h=>{const nk=k+':'+h.id,L=lns[nk],ei=esc(h.id);
-    let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).sort((p,q)=>(+q[1]||0)-(+p[1]||0)).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}</span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
+  let run=0;const dfg=dayFigures(date);
+  const out=hs.map(h=>{const nk=k+':'+h.id,L=lns[nk],ei=esc(h.id);run=r2(run+(+en[h.id]||0));
+    let r=`<li><span>${esc(h.name)}${isOnline(h)?`<em class="tag">${esc(acc(headMoney(h)).name)}</em>`:''}${k==='i'&&brs[h.id]?`<span class="drs">${Object.entries(brs[h.id]).sort((p,q)=>(+q[1]||0)-(+p[1]||0)).map(([x,a])=>esc(drName(x))+' '+money(a)).join(' · ')}</span>`:''}${!L&&nts[nk]?`<span class="drs nar">${esc(nts[nk])}</span>`:''}${L?`<span class="drs nar">${L.length} entries</span>`:''}<span class="drs run">Running total ${money(run)}</span></span><b>${money(en[h.id])}</b><button type="button" data-rcpt="${k}:${ei}" aria-label="${k==='i'?'Receipt':'Payment voucher'} PDF">PDF</button>${L?'<i></i>':`<button type="button" data-ed="${k}:${ei}"${lk?' disabled':''}>Edit</button>`}<button type="button" data-del="${k}:${ei}" aria-label="Delete all"${lk?' disabled':''}>✕</button></li>`;
     if(L)r+=L.map((x,i)=>`<li class="sub"><span>${i+1}. ${x.nt?esc(x.nt):'—'}</span><b>${money(x.v)}</b><i></i><button type="button" data-edl="${k}:${ei}:${i}"${lk?' disabled':''}>Edit</button><button type="button" data-dell="${k}:${ei}:${i}" aria-label="Delete entry"${lk?' disabled':''}>✕</button></li>`).join('');
-    return r}).join('')+ar;
+    return r}).join('');
+  const foot=k==='i'?`<li class="foot"><span>Opening cash in hand</span><b>${money(dfg.cih)}</b></li><li class="foot"><span>Total income (cash + online)</span><b>${money(dfg.ai)}</b></li><li class="foot big"><span>Opening cash + cash income</span><b>${money(r2(dfg.cih+dfg.ci))}</b></li>`:`<li class="foot big"><span>Total expenses</span><b>${money(dfg.ae)}</b></li>`;
+  return out+ar+foot;
 }
 function fillForm(){
   if(!date)return;
@@ -461,7 +464,7 @@ function updateKpis(){
   $('k-cih').textContent=money(r.cih);$('k-ci').textContent=money(r.ci);$('k-oi').textContent=money(r.oi);
   $('k-ex').textContent=money(r.ae);$('k-cl').textContent=money(r.cl);
   $('incTot').textContent=money(r.ai);$('expTot').textContent=money(r.ae);
-  $('incSplit').innerHTML=`<span class="sp c">Cash in hand <b>${money(r.ci)}</b></span><span class="sp">Online / bank <b>${money(r.oi)}</b></span>`;
+  $('incSplit').innerHTML=`<span class="sp o">Opening cash <b>${money(r.cih)}</b></span><span class="sp c">Cash income <b>${money(r.ci)}</b></span><span class="sp">Online / bank <b>${money(r.oi)}</b></span>`;
   $('expSplit').innerHTML=`<span class="sp c">Cash in hand <b>${money(r.ce)}</b></span><span class="sp">Online / bank <b>${money(r.ae-r.ce)}</b></span>`;
   const banks=moneyList().filter(a=>a.id!=='cash');
   $('k-bank').textContent=banks.length?'Bank & wallets: '+money(banks.reduce((t,a)=>t+balTo(a.id,date),0)):'';
