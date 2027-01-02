@@ -475,6 +475,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
 #amt{text-align:right;font-family:"Space Grotesk",sans-serif;font-size:22px}
 .bad{border-color:var(--red)!important}
 .lov>.narl{grid-column:1/-1}
+#sgWrap[hidden]{display:none!important}
 .lov>.multil{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;font-weight:500}
 .lov .multil input{width:auto;min-height:0;height:18px;margin:0}
 .lst li.sub{padding:2px 0 2px 18px;border-bottom:1px dashed var(--line)}
@@ -545,6 +546,7 @@ td button{min-height:34px;padding:0 10px;font-weight:500;font-size:14px}
         <ul id="headLb" role="listbox" hidden></ul></div>
       <label for="amt">Amount (Rs)<span class="amtw"><input type="text" inputmode="decimal" id="amt" placeholder="0"><button type="button" id="calcBtn" aria-label="Open calculator">Calc</button></span></label>
       <button class="primary" id="addBtn" type="submit">Add</button>
+      <label class="narl" id="sgWrap" for="sgSel" hidden>Surgery name<select id="sgSel"></select></label>
       <label class="narl" for="narr">Narration (zaroori nahi)<input id="narr" maxlength="200" placeholder="e.g. Dr Ali ki fees / bijli ka bill" autocomplete="off"></label>
       <label class="narl" id="empWrap" for="empSel" hidden>Employee (advance kis ko diya) — us ke account mein chala jayega<select id="empSel" aria-label="Employee"></select></label>
       <label class="multil" for="multi"><input type="checkbox" id="multi" checked> Ek head mein ek din mein kai entries (nayi entry purani ke saath jama hogi)</label>

@@ -475,8 +475,16 @@ function empUpdate(){
   $('empSel').innerHTML='<option value="">— Chunein —</option><option value="n">Normal expense (employee nahi)</option>'+act.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.code?' · '+esc(s.code):''}</option>`).join('');
   if([...$('empSel').options].some(o=>o.value===cur))$('empSel').value=cur;
 }
+const isSgy=h=>!!h&&(h.sgy!=null?!!h.sgy:/surger/i.test(h.name||''));
+function sgFill(){
+  const w=$('sgWrap');if(!w)return;const h=sel&&sel.startsWith('i:')?headById('i',sel.slice(2)):null;
+  if(!h||!isSgy(h)){w.hidden=true;return}
+  w.hidden=false;const list=(C.surgeries||[]).slice().sort((a,b)=>a.localeCompare(b)),cur=$('narr').value.trim(),s=$('sgSel');
+  s.innerHTML='<option value="">— Surgery name chunein —</option>'+list.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join('')+'<option value="__new">＋ Naya surgery name…</option>';
+  s.disabled=!canWrite()||isLocked(date);
+}
 function headInfo(){
-  empUpdate();
+  empUpdate();sgFill();
   if(!sel){$('addBtn').textContent='Add';return}
   const[k,id]=sel.split(':'),cur=+(E[date]?.[k]?.[id])||0,h=headById(k,id);if(!h)return;
   const dw=k==='i'&&isDrw(h),mul=multiOn()&&!dw;
@@ -1136,7 +1144,7 @@ function renderPrev(){
   const list=[...H.income.filter(h=>!h.off).map(h=>[h,'Income']),...H.expense.filter(h=>!h.off).map(h=>[h,'Expense'])];
   $('prevList').innerHTML=list.map(([h,t])=>`<div class="prev"><label for="p-${esc(h.id)}">${esc(h.name)} <span class="hint">· ${t}</span></label><input type="text" inputmode="decimal" id="p-${esc(h.id)}" data-pid="${esc(h.id)}" value="${pv[h.id]!=null?Number(pv[h.id]).toLocaleString('en-US'):''}" placeholder="${ap[h.id]?money(ap[h.id]):''}"></div>`).join('');
 }
-const saveCOA=()=>write('config/coa',{accounts:C.accounts,start:C.start||'',org:C.org||'',addr:C.addr||''});
+const saveCOA=()=>write('config/coa',{accounts:C.accounts,start:C.start||'',org:C.org||'',addr:C.addr||'',payRules:C.payRules||{},surgeries:C.surgeries||[]});
 const saveHeads=()=>write('config/heads',{income:H.income,expense:H.expense});
 
 /* ---------- PDF ---------- */
@@ -2084,6 +2092,11 @@ $('ef').addEventListener('submit',e=>{
   $('amt').value='';setSel('');$('headQ').focus();
   $('headInfo').textContent=`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`;toast(`${headById(k,id)?.name||''}: ${v?money(v)+' saved':'removed'}`,'good');
 });
+$('sgSel').onchange=()=>{const s=$('sgSel');let v=s.value;
+  if(v==='__new'){const n=(prompt('Naye surgery ka naam:')||'').trim().slice(0,80);
+    if(!n){sgFill();return}
+    const L=C.surgeries||(C.surgeries=[]);const ex=L.find(x=>x.toLowerCase()===n.toLowerCase());v=ex||n;if(!ex){L.push(n);try{saveCOA()}catch(e){}}}
+  $('narr').value=v;sgFill();if(v)$('amt').focus();else $('narr').focus()};
 $('calcBtn').onclick=cOpen;$('cClose').onclick=cClose;$('cUse').onclick=cUse;
 $('calc').addEventListener('click',e=>{if(e.target.id==='calc')cClose();const b=e.target.closest('[data-k]');if(b)cKey(b.dataset.k);const r=e.target.closest('[data-rm]');if(r){tape.splice(+r.dataset.rm,1);cDraw()}});
 document.addEventListener('keydown',e=>{
@@ -2785,7 +2798,7 @@ async function dbRestore(){
   const o=pendingRestore;if(!o||!role.admin)return;$('dbConfirm').hidden=true;
   const msg=t=>{$('dbMsg').textContent=t};
   const cols=[['doctors',DR,o.DR||{},(k,v)=>v],['entries',E,o.E,(k,v)=>({date:k,i:v.i||{},e:v.e||{},dr:v.dr||{},t:Date.now()})],['months',M,o.M||{},(k,v)=>({prev:v.prev||{}})],['jv',J,o.J||{},(k,v)=>v],['close',CL,o.CL||{},(k,v)=>v],['staff',ST,o.ST||{},(k,v)=>v],['payroll',PR,o.PR||{},(k,v)=>v],['adv',AV,o.AV||{},(k,v)=>v],['hr',HRD,o.HRD||{},(k,v)=>v]];
-  const ops=[['config/heads',{income:o.H.income,expense:o.H.expense}],['config/coa',{accounts:o.C.accounts,start:o.C.start||'',org:o.C.org||'',addr:o.C.addr||''}]];
+  const ops=[['config/heads',{income:o.H.income,expense:o.H.expense}],['config/coa',{accounts:o.C.accounts,start:o.C.start||'',org:o.C.org||'',addr:o.C.addr||'',payRules:o.C.payRules||{},surgeries:o.C.surgeries||[]}]];
   if(o.BK)ops.push(['books/cheques',normBK(o.BK).chq],['books/recon',normBK(o.BK).rec],['config/budget',o.BK.bud||{}]);
   for(const[c,cur,nw,f]of cols){for(const k of Object.keys(cur))if(!(k in nw))ops.push([c+'/'+k,null]);for(const[k,v]of Object.entries(nw))ops.push([c+'/'+k,f(k,v)])}
   if(local){H=o.H;C={...defCOA(),...o.C};E=o.E;DR=o.DR||{};M=o.M||{};J=o.J||{};CL=o.CL||{};ST=o.ST||{};PR=o.PR||{};AV=o.AV||{};if(o.BK)BK=normBK(o.BK);lsSave();bump();audit('Database restored',`backup ${String(o.exported).slice(0,10)}`);msg('Restore mukammal.');renderAll();return}
@@ -3073,7 +3086,7 @@ async function connect(){
   let failAt=0;const fail=e=>{clearTimeout(slow);try{console.warn('storage error',e)}catch(_){}if(/InvalidAuthHeader|token|expired|authenticat|failed to fetch|network|timeout/i.test(String(e&&e.message||e)))return;const n=Date.now();if(n-failAt<60000)return;failAt=n;const m=e&&e.message?String(e.message).replace(/\s+/g,' ').slice(0,100):'';status('Storage not reachable — changes may not save'+(m?' ('+m+')':''))};
   const coll=(name,key,fn)=>db.collection(name).onSnapshot(s=>{fn(s.docs);done(key)},fail);
   db.doc('config/heads').onSnapshot(s=>{if(s.exists){const d=s.data();H={income:(d.income||[]).map(h=>({...h})),expense:(d.expense||[]).map(h=>({...h}))}}done('h')},fail);
-  db.doc('config/coa').onSnapshot(s=>{if(s.exists){const d=s.data();C={accounts:(d.accounts||[]).map(a=>({...a})),start:d.start||'',org:d.org||'Qadir Medical Complex',addr:d.addr||''};for(const a of DEF_COA)if(!C.accounts.some(x=>x.id===a.id))C.accounts.push({...a})}done('c')},fail);
+  db.doc('config/coa').onSnapshot(s=>{if(s.exists){const d=s.data();C={accounts:(d.accounts||[]).map(a=>({...a})),start:d.start||'',org:d.org||'Qadir Medical Complex',addr:d.addr||'',payRules:d.payRules||{},surgeries:d.surgeries||[]};for(const a of DEF_COA)if(!C.accounts.some(x=>x.id===a.id))C.accounts.push({...a})}done('c')},fail);
   coll('months','m',ds=>{M={};ds.forEach(x=>{M[x.id]={prev:{...(x.data().prev||{})}}})});
   coll('jv','j',ds=>{J={};ds.forEach(x=>{const d=x.data();J[x.id]={...d,id:x.id,lines:(d.lines||[]).map(l=>({...l}))}})});
   coll('close','cl',ds=>{CL={};ds.forEach(x=>{CL[x.id]={...x.data(),date:x.id}})});
